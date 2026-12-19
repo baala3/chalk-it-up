@@ -69,31 +69,9 @@ Your agent runs these commands for you:
 | `CHALK_IT_UP_HOME` | Where the voice and the lessons are kept |
 | `CHALK_IT_UP_NO_BROWSER` | Set it to stop the browser from being opened |
 
-## Develop
+## Contributing
 
-You need Node 22 or later.
-This uses your copy of the code in place of the published program and skill:
-
-```sh
-(cd web && npm ci && npm run build)
-uv tool install --editable .
-ln -s "$PWD/skills/chalk-it-up" ~/.claude/skills/chalk-it-up
-```
-
-Run `npm run build` in `web/` again after changing the page.
-The teaching rules are in `src/chalk_it_up/guide.md`.
-
-```sh
-uv run pytest
-uv run ruff check .
-cd web && npm test && npm run e2e
-```
-
-### Release
-
-Set the new version in `pyproject.toml` and `.claude-plugin/plugin.json`, run `uv lock`, and commit.
-Then push a tag with the same number, such as `v0.1.1`.
-GitHub runs all the checks and publishes to PyPI.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
