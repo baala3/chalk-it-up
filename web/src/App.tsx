@@ -7,12 +7,16 @@ import { boardPdf } from './board/pdf'
 import { Icon, IconButton, Status } from './Icon'
 import { Lesson } from './lesson'
 import { ProgressBar } from './ProgressBar'
+import { shorten } from './shorten'
 import { type MenuItem, Tutor } from './tutor'
 import { SpeakerVoice } from './voice'
 import { Working } from './Working'
 
 /** A tab left in the background should not jump ahead when it comes back. */
 const LONGEST_FRAME = 0.1
+
+/** Characters of a lesson's name in the menu, which opens as wide as its longest one. */
+const LONGEST_NAME = 28
 
 /** The server turns away anything longer. */
 const MAX_QUESTION = 500
@@ -35,8 +39,8 @@ function LessonList({ name, lessons }: { name: string; lessons: MenuItem[] }) {
   return (
     <optgroup label={name}>
       {lessons.map(({ id, question }) => (
-        <option key={id} value={id}>
-          {question}
+        <option key={id} value={id} title={question}>
+          {shorten(question, LONGEST_NAME)}
         </option>
       ))}
     </optgroup>
