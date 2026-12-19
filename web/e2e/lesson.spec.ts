@@ -46,16 +46,21 @@ type Steps = { say: string; draw: object[]; asked?: string }[]
 async function serve(page: Page) {
   const sockets: WebSocketRoute[] = []
   let run = 0
-  const teach = (steps: Steps, question = 'How do servers work?', follows = false) => {
+  const teach = (steps: Steps, question = 'How do servers work?', { start = 0, follows = false } = {}) => {
     const send = (message: object) => sockets.at(-1)!.send(JSON.stringify({ run: `${run}`, ...message }))
     run++
-    send({ type: 'lesson', question, follows })
-    for (const step of steps) {
-      send({ type: 'step', step })
+    send({ type: 'lesson', question, start, follows })
+    for (const step of steps) send({ type: 'step', step })
+    const first = follows ? start : 0
+    const numbers = steps.map((_, i) => first + i)
+    // The part to start at gets its voice first
+    for (const number of [...numbers.filter((n) => n >= start), ...numbers.filter((n) => n < start)]) {
+      const step = steps[number - first]
       const words = step.say.split(' ').map((word, i) => ({ word, start: i * 0.2 }))
       const audio = Buffer.alloc(words.length * 0.2 * 24000 * 2).toString('base64')
-      send({ type: 'speech', words, sampleRate: 24000, audio })
+      send({ type: 'speech', step: number, words, sampleRate: 24000, audio })
     }
+    send({ type: 'written' })
     send({ type: 'end' })
   }
   // Playwright's own look at the page would otherwise count as the learner's click
@@ -206,15 +211,37 @@ test('answers a question about part of the drawing, below it on the same board',
   await page.keyboard.type('Why?')
   await page.keyboard.press('Enter')
   await expect(page.locator('.caption')).toContainText('Your agent is working on the answer.')
-  agent.teach(ANSWER, 'Client: Why?', true)
+  agent.teach(ANSWER, 'Client: Why?', { start: 2, follows: true })
   await expect(page.locator('.caption')).toContainText('Let us look inside it.')
-  expect(explained).toMatchObject([{ about: 'Client', question: 'Why?', steps: STEPS }])
+  expect(explained).toMatchObject([{ about: 'Client', question: 'Why?', steps: STEPS, unheard: [] }])
   await expect(page.locator('.divider')).toHaveCount(1)
   await expect(page.getByRole('slider', { name: 'Progress' })).toHaveAttribute('aria-valuetext', 'Part 3 of 3')
   // The old drawing is still there
   await expect(client).toBeAttached()
   await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Ask about Part' })).toBeVisible()
+})
+
+test('a saved answer starts at the answer, with what it builds on above it', async ({ page }) => {
+  const agent = await serve(page)
+  const caption = page.locator('.caption')
+  const progress = page.getByRole('slider', { name: 'Progress' })
+  const restart = page.getByRole('button', { name: 'Restart' })
+  agent.teach([...TWO_DIAGRAMS, ...ANSWER], 'Client: Why?', { start: 2 })
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
+  await expect(caption).toContainText('Let us look inside it.')
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Part 3 of 3')
+  await expect(page.locator('.divider')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Ask about a', exact: true }).first()).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Ask about Part' })).toBeInViewport()
+  await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
+
+  await restart.click()
+  await expect(caption).toContainText('Let us look inside it.')
+  // The lesson it came from is still there to go back to
+  await progress.press('Home')
+  await expect(caption).toContainText('Here is another way')
+  await expect(page.locator('.divider')).toHaveCount(0)
 })
 
 test('a lesson from the agent waits for one click, and the next one does not', async ({ page }) => {

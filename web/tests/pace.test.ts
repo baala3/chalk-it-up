@@ -26,7 +26,7 @@ test('the caption shows one sentence at a time, and how far the voice has got', 
   const step = { say: 'This is first. Then comes another one.', draw: [] }
   lesson.start()
   lesson.add(step)
-  lesson.speak(speak(step))
+  lesson.speak(0, speak(step))
   lesson.tick(0)
   await Promise.resolve()
   await Promise.resolve()
@@ -72,7 +72,7 @@ describe.each(LESSONS)('%s', (name, steps) => {
     }
     lesson.start()
     for (const next of steps) lesson.add(next)
-    for (const next of steps) lesson.speak(speak(next))
+    steps.forEach((next, i) => lesson.speak(i, speak(next)))
     lesson.end()
 
     const dt = 1 / 60

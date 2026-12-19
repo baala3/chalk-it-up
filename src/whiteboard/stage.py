@@ -52,6 +52,8 @@ class FollowUp(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_QUESTION)] = ""
     # Everything taught so far
     steps: Annotated[list[Step], Field(min_length=1, max_length=300)]
+    # The numbers of those steps whose voice the page does not have
+    unheard: Annotated[list[int], Field(max_length=300)] = []
 
     @property
     def name(self) -> str:
@@ -59,14 +61,25 @@ class FollowUp(BaseModel):
 
 
 class Lesson:
-    def __init__(self, question: str, before: Sequence[Step] = (), follows: bool = False) -> None:
+    def __init__(
+        self,
+        question: str,
+        steps: Sequence[Step] = (),
+        start: int = 0,
+        follows: bool = False,
+        earlier: Sequence[int] = (),
+    ) -> None:
         self.run = uuid.uuid4().hex
         self.question = question
-        # What is already on the board, if this is the answer to a follow-up question
-        self.before = list(before)
+        self.steps = list(steps)
+        # The step to teach first. Those before it are what it builds on
+        self.start = start
+        # Whether the page already has the steps before the start on its board
         self.follows = follows
-        self.steps: list[Step] = []
-        self.speeches: list[Speech] = []
+        # Steps before the start that need a voice too, in case the learner goes back to them
+        self.earlier = [number for number in earlier if 0 <= number < start]
+        # In the order they are needed: from the start to the end, and then the earlier ones
+        self.speeches: list[tuple[int, Speech]] = []
         self.ended = False
         self.problem = ""
         self.parser = StepParser()
@@ -80,12 +93,27 @@ class Lesson:
         await self._changed.wait()
 
     def whole(self) -> "Lesson":
-        """The same lesson for a page that does not have the start of it on its board."""
-        lesson = Lesson(self.question)
-        lesson.steps = [*self.before, *self.steps]
+        """The same lesson for a page that has none of it on its board."""
+        lesson = Lesson(self.question, self.steps, self.start, earlier=range(self.start))
         lesson.ended = self.ended
         lesson.parser = self.parser
         return lesson
+
+    @property
+    def unspoken(self) -> int | None:
+        """The number of the next step to speak, if there is one yet."""
+        spoken = len(self.speeches)
+        left = len(self.steps) - self.start
+        if spoken < left:
+            return self.start + spoken
+        if self.ended and spoken - left < len(self.earlier):
+            return self.earlier[spoken - left]
+        return None
+
+
+def last_answer(steps: Sequence[Step]) -> int:
+    """Where the answer to the last follow-up question starts, or 0 if there was none."""
+    return max((number for number, step in enumerate(steps) if step.asked), default=0)
 
 
 def read_steps(text: str, parser: StepParser) -> tuple[str, list[Step], list[str]]:
@@ -121,11 +149,12 @@ def read_steps(text: str, parser: StepParser) -> tuple[str, list[Step], list[str
     return question, steps, advice
 
 
-def speech_message(run: str, speech: "Speech") -> dict:
+def speech_message(run: str, number: int, speech: "Speech") -> dict:
     pcm = (np.clip(speech.audio, -1, 1) * 32767).astype("<i2")
     return {
         "type": "speech",
         "run": run,
+        "step": number,
         "words": [{"word": w.word, "start": round(w.start, 3)} for w in speech.words],
         "sampleRate": speech.sample_rate,
         "audio": base64.b64encode(pcm.tobytes()).decode("ascii"),
@@ -197,7 +226,13 @@ class Stage:
         follow_up, asker = self._asked
         _, steps, advice = read_steps(text, parser := StepParser())
         steps[0] = steps[0].model_copy(update={"asked": follow_up.name})
-        lesson = Lesson(follow_up.name, follow_up.steps, follows=True)
+        lesson = Lesson(
+            follow_up.name,
+            follow_up.steps,
+            start=len(follow_up.steps),
+            follows=True,
+            earlier=follow_up.unheard,
+        )
         lesson.parser = parser
         self._asked = None
         self._put_on(lesson, steps, more, whole=asker is not self.socket)
@@ -261,14 +296,16 @@ class Stage:
             self._playing.cancel()
 
     def teach(self, name: str) -> None:
-        """Teach a lesson from the menu."""
+        """Teach a lesson from the menu. One that ends in an answer starts there."""
         self._finish()
         self._asked = None
         question = next((m["question"] for m in self.library.menu() if m["id"] == name), "")
-        lesson = Lesson(question)
         try:
-            lesson.steps = self.library.load(name)
+            steps = self.library.load(name)
+            start = last_answer(steps)
+            lesson = Lesson(question, steps, start, earlier=range(start))
         except KeyError:
+            lesson = Lesson(question)
             lesson.problem = "That lesson is no longer saved."
         lesson.ended = True
         self._play(lesson)
@@ -319,11 +356,10 @@ class Stage:
 
     def _end(self, lesson: Lesson) -> None:
         lesson.ended = True
-        steps = [*lesson.before, *lesson.steps]
-        if not any(step.draw for step in steps):
+        if not any(step.draw for step in lesson.steps):
             return
         try:
-            saved = self.library.save(lesson.question, steps)
+            saved = self.library.save(lesson.question, lesson.steps)
         except OSError as error:
             log.warning("The lesson could not be saved: %s", error)
             return
@@ -348,12 +384,16 @@ class Stage:
         try:
             voice = await asyncio.shield(self._voice)
             loop = asyncio.get_running_loop()
-            while not (lesson.ended and len(lesson.speeches) == len(lesson.steps)):
-                if len(lesson.speeches) == len(lesson.steps):
+            while True:
+                number = lesson.unspoken
+                if number is None:
+                    if lesson.ended:
+                        return
                     await lesson.change()
                     continue
-                say = lesson.steps[len(lesson.speeches)].say
-                lesson.speeches.append(await loop.run_in_executor(self._thread, voice.speak, say))
+                say = lesson.steps[number].say
+                speech = await loop.run_in_executor(self._thread, voice.speak, say)
+                lesson.speeches.append((number, speech))
                 lesson.notify()
         except Exception as error:
             log.exception("The voice stopped")
@@ -365,21 +405,32 @@ class Stage:
         run = lesson.run
         await self._send(
             socket,
-            {"type": "lesson", "run": run, "question": lesson.question, "follows": lesson.follows},
+            {
+                "type": "lesson",
+                "run": run,
+                "question": lesson.question,
+                "start": lesson.start,
+                "follows": lesson.follows,
+            },
         )
-        steps = speeches = 0
+        steps = lesson.start if lesson.follows else 0
+        speeches = 0
+        written = False
         while True:
             if steps < len(lesson.steps):
                 step = lesson.steps[steps].model_dump(by_alias=True, exclude_none=True)
                 await self._send(socket, {"type": "step", "run": run, "step": step})
                 steps += 1
             elif speeches < len(lesson.speeches):
-                await self._send(socket, speech_message(run, lesson.speeches[speeches]))
+                await self._send(socket, speech_message(run, *lesson.speeches[speeches]))
                 speeches += 1
+            elif lesson.ended and not written:
+                await self._send(socket, {"type": "written", "run": run})
+                written = True
             elif lesson.problem:
                 await self._send(socket, {"type": "error", "run": run, "message": lesson.problem})
                 return
-            elif lesson.ended and speeches == len(lesson.steps):
+            elif lesson.ended and lesson.unspoken is None:
                 await self._send(socket, {"type": "end", "run": run})
                 return
             else:

@@ -18,9 +18,10 @@ type Message =
   | { type: 'notice'; text: string }
   | { type: 'asked'; listening: boolean }
   | { type: 'moved' }
-  | { type: 'lesson'; run: string; question: string; follows: boolean }
+  | { type: 'lesson'; run: string; question: string; start: number; follows: boolean }
   | { type: 'step'; run: string; step: Step }
-  | { type: 'speech'; run: string; words: Word[]; sampleRate: number; audio: string }
+  | { type: 'speech'; run: string; step: number; words: Word[]; sampleRate: number; audio: string }
+  | { type: 'written'; run: string }
   | { type: 'end'; run: string }
   | { type: 'error'; run: string; message: string }
 
@@ -88,7 +89,7 @@ export class Tutor {
     const steps = this.lesson.continueFrom()
     this.reset()
     this.asked = true
-    this.send({ type: 'explain', about: name, diagram, question, steps })
+    this.send({ type: 'explain', about: name, diagram, question, steps, unheard: this.lesson.unheard })
   }
 
   stop(): void {
@@ -138,7 +139,7 @@ export class Tutor {
         return
       case 'lesson':
         if (!message.follows) {
-          this.lesson.start()
+          this.lesson.start(message.start)
           this.topic = message.question
         }
         if (this.asked) this.notice = ''
@@ -149,9 +150,10 @@ export class Tutor {
     if (message.run !== this.run) return
     if (message.type === 'step') this.lesson.add(message.step)
     else if (message.type === 'speech') {
-      const { words, sampleRate, audio } = message
-      this.lesson.speak({ words, sampleRate, samples: decode(audio) })
-    } else {
+      const { step, words, sampleRate, audio } = message
+      this.lesson.speak(step, { words, sampleRate, samples: decode(audio) })
+    } else if (message.type === 'written') this.lesson.written()
+    else {
       if (message.type === 'error') this.notice = message.message
       this.lesson.end()
     }

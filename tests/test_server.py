@@ -76,6 +76,7 @@ def test_teaches_what_the_agent_writes_and_keeps_it(agent, library):
         assert (lesson["question"], lesson["follows"]) == ("What is a cache?", False)
         assert page.until("step")["step"]["say"] == "This is a cache."
         speech = page.until("speech")
+        assert speech["step"] == 0
         assert [w["word"] for w in speech["words"]] == ["This", "is", "a", "cache."]
         assert page.until("end")["run"] == lesson["run"]
     assert library.menu()[0]["question"] == "What is a cache?"
@@ -252,3 +253,42 @@ def test_other_websites_cannot_act_as_the_agent(library):
         assert website.post("/api/start", json=LESSON).status_code == 403
     with TestClient(app, "http://evil.example", headers={"x-whiteboard": "1"}) as website:
         assert website.post("/api/start", json=LESSON).status_code == 403
+
+
+def heard(page):
+    """The numbers of the steps that are spoken until the lesson ends, in order."""
+    numbers = []
+    while (message := page.socket.receive_json())["type"] != "end":
+        if message["type"] == "speech":
+            numbers.append(message["step"])
+    return numbers
+
+
+def test_a_saved_answer_starts_at_the_answer(agent, library):
+    with agent.websocket_connect("/ws", headers=PAGE) as socket:
+        page = Page(socket)
+        page.socket.send_json(EXPLAIN | {"steps": [say("One."), say("This is a cache.", BOX)]})
+        page.until("asked")
+        agent.post("/api/answer", json=batch(say("It drops one."), say("The oldest.")))
+        assert page.until("lesson")["start"] == 2
+        assert heard(page) == [2, 3]
+
+        socket.send_json({"type": "teach", "lesson": library.menu()[0]["id"]})
+        lesson = page.until("lesson")
+        assert (lesson["start"], lesson["follows"]) == (2, False)
+        assert page.until("step")["step"]["say"] == "One."
+        # What it builds on is spoken last, so it does not hold up the answer
+        assert heard(page) == [2, 3, 0, 1]
+
+        socket.send_json({"type": "teach", "lesson": "chat-app"})
+        assert page.until("lesson")["start"] == 0
+
+
+def test_steps_the_page_has_no_voice_for_are_spoken_after_an_answer(agent):
+    with agent.websocket_connect("/ws", headers=PAGE) as socket:
+        page = Page(socket)
+        steps = [say("One."), say("Two."), say("This is a cache.", BOX)]
+        socket.send_json(EXPLAIN | {"steps": steps, "unheard": [1, 99]})
+        page.until("asked")
+        agent.post("/api/answer", json=batch(say("It drops one.")))
+        assert heard(page) == [3, 1]

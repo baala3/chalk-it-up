@@ -31,10 +31,17 @@ export class Lesson {
   /** Waiting for the learner to press Start, as sound needs a click. */
   private held = false
   private paused = false
+  /** No more steps are coming, though the voice for some may be. */
+  private complete = false
   private ended = false
   /** Everything that has arrived, kept for a restart. Steps arrive ahead of their voice. */
   private steps: Step[] = []
-  private speeches: Speech[] = []
+  /** The voice of each step. The ones before `from` arrive last. */
+  private speeches: (Speech | undefined)[] = []
+  /** The step this lesson starts at. What came before it is put on the board at once. */
+  private from = 0
+  /** Whether the board has yet to be given what came before. */
+  private bare = false
   /** How many steps have been taught, with the one under way. */
   private taught = 0
   private current: { step: PreparedStep; slots: Slot[]; length: number } | null = null
@@ -70,9 +77,11 @@ export class Lesson {
       .map(({ word, start }) => ({ word, said: start <= now }))
   }
 
-  /** Clear the board, ready for the steps of a new lesson. */
-  start(): void {
+  /** Clear the board, ready for the steps of a new lesson, to be taught from the one numbered `from`. */
+  start(from = 0): void {
     this.stop()
+    this.from = from
+    this.rewind()
     this.running = true
     this.held = !this.voice.allowed
   }
@@ -102,6 +111,7 @@ export class Lesson {
   async jump(index: number): Promise<void> {
     if (!this.speeches[index]) return
     this.halt()
+    this.bare = false
     const { run } = this
     this.running = this.preparing = true
     this.taught = index
@@ -117,16 +127,29 @@ export class Lesson {
     this.steps = this.steps.slice(0, taught)
     this.speeches = this.speeches.slice(0, taught)
     this.taught = taught
-    this.ended = false
+    // The learner may have gone back to before the start
+    if (this.from >= taught) this.from = 0
+    this.complete = this.ended = false
     this.running = true
     return this.steps
   }
 
-  /** Teach the same lesson again from the beginning. The rest of it may still be on its way. */
+  /** The numbers of the steps that have no voice yet. */
+  get unheard(): number[] {
+    return this.steps.flatMap((_, i) => (this.speeches[i] ? [] : [i]))
+  }
+
+  /** Teach the same lesson again from where it started. The rest of it may still be on its way. */
   restart(): void {
     if (!this.canRestart) return
     this.wipe()
+    this.rewind()
     this.running = true
+  }
+
+  private rewind(): void {
+    this.taught = this.from
+    this.bare = this.from > 0
   }
 
   get canRestart(): boolean {
@@ -137,12 +160,17 @@ export class Lesson {
     if (!this.ended) this.steps.push(step)
   }
 
-  /** The voice for the next step that has none yet. */
-  speak(speech: Speech): void {
-    if (!this.ended) this.speeches.push(speech)
+  /** The voice for the step numbered `index`. */
+  speak(index: number, speech: Speech): void {
+    if (!this.ended) this.speeches[index] = speech
   }
 
-  /** No more steps are coming. The ones already here are still taught. */
+  /** All the steps are here. */
+  written(): void {
+    this.complete = true
+  }
+
+  /** Nothing more is coming. The steps already here are still taught. */
   end(): void {
     this.ended = true
   }
@@ -152,11 +180,13 @@ export class Lesson {
     this.wipe()
     this.steps = []
     this.speeches = []
-    this.ended = false
+    this.from = 0
+    this.complete = this.ended = false
   }
 
   private wipe(): void {
     this.halt()
+    this.bare = false
     this.engine.clear()
   }
 
@@ -208,9 +238,10 @@ export class Lesson {
     if (!speech) {
       this.saying = ''
       this.words = []
-      if (this.ended) this.running = false
+      if (this.ended || (this.complete && this.taught >= this.steps.length)) this.running = false
       return
     }
+    if (this.bare) return this.jump(this.taught)
     const step = this.steps[this.taught]
     const { run } = this
     this.preparing = true
