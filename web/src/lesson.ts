@@ -66,7 +66,8 @@ export class Lesson {
 
   /** The sentence being spoken, word by word, and how much of it has been said. */
   get caption(): { word: string; said: boolean }[] {
-    const now = this.current ? this.voice.position : -Infinity
+    // Also right for a step that is over, whose last words stay up until the next one is laid out
+    const now = this.voice.position
     const next = this.words.findIndex(({ start }) => start > now)
     const at = Math.max(0, (next < 0 ? this.words.length : next) - 1)
     const ends = (word: Word) => /[.!?]["')]*$/.test(word.word)

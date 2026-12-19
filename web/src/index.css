@@ -331,11 +331,12 @@ main {
 
 .caption span {
   color: #64748b;
-  transition: color 0.15s;
 }
 
 .caption .said {
   color: #1e2a4a;
+  /* Only on the way in: the next sentence must not start out looking said */
+  transition: color 0.15s;
 }
 
 .caption .unseen {

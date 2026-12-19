@@ -188,7 +188,7 @@ export default function App() {
           </div>
         )}
         {state === 'thinking' && tutor.heard && (
-          <Working>{tutor.asked ? 'Thinking about your question' : 'Getting your lesson ready'}</Working>
+          <Working>{tutor.answering ? 'Thinking about your question' : 'Getting your lesson ready'}</Working>
         )}
         {state === 'paused' && drawn && !asking && <p className="hint">{hint}</p>}
         {!engine.following && state !== 'idle' && !asking && (

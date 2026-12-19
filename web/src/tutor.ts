@@ -38,6 +38,8 @@ export class Tutor {
   topic = ''
   /** Whether the agent owes an answer. */
   asked = false
+  /** Whether what is coming is an answer, rather than a new lesson. */
+  answering = false
   /** Whether the agent has heard the question. */
   heard = true
   private moved = false
@@ -87,7 +89,7 @@ export class Tutor {
   explain({ name, diagram }: Target, question: string): void {
     const steps = this.lesson.continueFrom()
     this.reset()
-    this.asked = this.heard = true
+    this.asked = this.heard = this.answering = true
     this.send({ type: 'explain', about: name, diagram, question, steps, unheard: this.lesson.unheard })
   }
 
@@ -100,7 +102,7 @@ export class Tutor {
 
   private reset(): void {
     this.notice = ''
-    this.asked = false
+    this.asked = this.answering = false
     this.run = null
   }
 
@@ -148,6 +150,7 @@ export class Tutor {
         if (!message.follows) {
           this.lesson.start(message.start)
           this.topic = message.question
+          this.answering = false
         }
         this.find(message.question)
         if (this.asked) this.notice = ''
