@@ -413,6 +413,76 @@ button {
   gap: 0.5rem;
 }
 
+/* A square like the buttons beside it, with no arrow */
+header .speed {
+  width: 2.75rem;
+  padding: 0;
+  appearance: none;
+  cursor: pointer;
+  text-align: center;
+  text-align-last: center;
+}
+
+/* The only one too long for the square */
+header .speed:has([value='1.25']:checked) {
+  font-size: 0.8125rem;
+}
+
+/* Browsers that cannot style the open list show their own */
+@supports (appearance: base-select) {
+  header .speed,
+  .speed::picker(select) {
+    appearance: base-select;
+  }
+
+  header .speed {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .speed::picker-icon {
+    display: none;
+  }
+
+  .speed::picker(select) {
+    box-sizing: border-box;
+    position-area: block-end span-all;
+    justify-self: anchor-center;
+    width: 5.25rem;
+    margin-top: 0.375rem;
+    padding: 0.25rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.625rem;
+    background: #fff;
+    color: #1e2a4a;
+    box-shadow: 0 8px 24px rgb(30 42 74 / 0.14);
+  }
+
+  .speed option {
+    font-size: 1rem;
+    justify-content: center;
+    min-height: 2.25rem;
+    padding: 0;
+    border-radius: 0.375rem;
+  }
+
+  .speed option::checkmark {
+    display: none;
+  }
+
+  .speed option:is(:hover, :focus-visible) {
+    outline: none;
+    background: #f1f5f9;
+  }
+
+  .speed option:checked {
+    background: #dbe8fc;
+    color: #1d4f9e;
+    font-weight: 600;
+  }
+}
+
 header :is(button, select) {
   height: 2.75rem;
 }

@@ -1,6 +1,7 @@
 /** Plays the tutor's voice, and tells the pen how far into it the listener is. */
 
 import type { Hold, Word } from './board/schedule'
+import { stretch } from './stretch'
 
 export interface Speech {
   samples: Float32Array<ArrayBuffer>
@@ -9,6 +10,8 @@ export interface Speech {
 }
 
 export interface Voice {
+  /** How many times faster than it was recorded. All times are in seconds of the recording. */
+  speed: number
   /** Start speaking after `lead` seconds. */
   play(samples: Float32Array<ArrayBuffer>, sampleRate: number, lead: number): void
   /** Seconds into the speech as heard: negative before it starts, and running on after it ends. */
@@ -21,29 +24,72 @@ export interface Voice {
   stop(): void
 }
 
+/** Seconds to fade out where the speed changes, so that it does not click. */
+const FADE_OUT = 0.01
+
 /** Uses the sound card's clock, so the pen cannot drift away from the words. */
 export class SpeakerVoice implements Voice {
   private context: AudioContext | null = null
-  private source: AudioBufferSourceNode | null = null
-  private startsAt = 0
+  private source: { node: AudioBufferSourceNode; gain: GainNode } | null = null
+  private speech: { samples: Float32Array<ArrayBuffer>; sampleRate: number } | null = null
+  private rate = 1
+  /** At this time on the context's clock, it was this far into the speech. */
+  private since = 0
+  private offset = 0
   private reached = -Infinity
 
   play(samples: Float32Array<ArrayBuffer>, sampleRate: number, lead: number): void {
-    this.source?.stop()
-    const context = this.ready()
-    const buffer = context.createBuffer(1, samples.length, sampleRate)
-    buffer.copyToChannel(samples, 0)
-    this.source = new AudioBufferSourceNode(context, { buffer })
-    this.source.connect(context.destination)
-    this.startsAt = context.currentTime + lead
+    this.source?.node.stop()
+    this.speech = { samples, sampleRate }
     this.reached = -Infinity
-    this.source.start(this.startsAt)
+    this.playFrom(-lead)
+  }
+
+  get speed(): number {
+    return this.rate
+  }
+
+  set speed(speed: number) {
+    if (speed === this.rate) return
+    const at = this.played
+    this.rate = speed
+    if (!this.speech || !this.context) return
+    if (this.source) {
+      const { currentTime } = this.context
+      this.source.gain.gain.setValueAtTime(1, currentTime)
+      this.source.gain.gain.linearRampToValueAtTime(0, currentTime + FADE_OUT)
+      this.source.node.stop(currentTime + FADE_OUT)
+    }
+    this.playFrom(at)
+  }
+
+  private playFrom(offset: number): void {
+    const context = this.ready()
+    const { samples, sampleRate } = this.speech!
+    this.since = context.currentTime
+    this.offset = offset
+    this.source = null
+    const rest = samples.subarray(Math.round(Math.max(0, offset) * sampleRate))
+    const sound = stretch(rest, sampleRate, this.rate)
+    if (sound.length === 0) return
+    const buffer = context.createBuffer(1, sound.length, sampleRate)
+    buffer.copyToChannel(sound, 0)
+    const node = new AudioBufferSourceNode(context, { buffer })
+    const gain = new GainNode(context)
+    node.connect(gain).connect(context.destination)
+    node.start(this.since + Math.max(0, -offset) / this.rate)
+    this.source = { node, gain }
+  }
+
+  /** Seconds into the speech as sent to the speakers. */
+  private get played(): number {
+    return this.context ? this.offset + (this.context.currentTime - this.since) * this.rate : 0
   }
 
   get position(): number {
     if (!this.context) return 0
     // Sound leaves the speakers a little after it is played, more so over Bluetooth
-    const heard = this.context.currentTime - (this.context.outputLatency || 0) - this.startsAt
+    const heard = this.played - (this.context.outputLatency || 0) * this.rate
     // The latency is an estimate that changes, and the pen must not go back
     this.reached = Math.max(this.reached, heard)
     return this.reached
@@ -62,8 +108,8 @@ export class SpeakerVoice implements Voice {
   }
 
   stop(): void {
-    this.source?.stop()
-    this.source = null
+    this.source?.node.stop()
+    this.source = this.speech = null
     // Browsers allow sound only after a click, and this runs on the click that starts a lesson
     void this.ready().resume()
   }

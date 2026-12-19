@@ -42,6 +42,7 @@ test('the caption shows one sentence at a time, and how far the voice has got', 
 
 class FakeVoice implements Voice {
   allowed = true
+  speed = 1
   position = 0
   samples = new Float32Array()
   play(samples: Float32Array<ArrayBuffer>, _: number, lead: number) {
@@ -56,10 +57,12 @@ class FakeVoice implements Voice {
 }
 
 describe.each(LESSONS)('%s', (name, steps) => {
-  test('is drawn slowly enough to follow, with each name written as it is said', async () => {
+  // The pen has to keep up with the voice at every speed, which one lesson is enough to show
+  test.each(name === LESSONS[0][0] ? [1, 5] : [1])('at %sx, is drawn slowly enough to follow, with each name written as it is said', async (speed) => {
     const engine = new Engine()
     const voice = new FakeVoice()
     const lesson = new Lesson(engine, voice)
+    lesson.setSpeed(speed)
     // Layout takes real time, which the lesson's clock should not count
     let laidOut: Promise<unknown> = Promise.resolve()
     let step = steps[0]
@@ -82,7 +85,7 @@ describe.each(LESSONS)('%s', (name, steps) => {
     let quickest = 0
     let before = new Map<number, number>()
     while (lesson.state !== 'idle' && time < 600) {
-      voice.position += dt
+      voice.position += dt * speed
       lesson.tick(dt)
       await laidOut
       time += dt
@@ -99,7 +102,7 @@ describe.each(LESSONS)('%s', (name, steps) => {
           late.push(voice.position - voice.heard(cue))
         }
       }
-      if (engine.settling === 0) quickest = Math.max(quickest, drawn / dt)
+      if (engine.settling === 0) quickest = Math.max(quickest, drawn / dt / speed)
       before = now
       held = Math.max(held, voice.samples.filter((t) => t === 0).length / RATE)
     }
@@ -115,6 +118,6 @@ describe.each(LESSONS)('%s', (name, steps) => {
     // Claude Haiku's lessons give no cues, so they have no names to check
     const cued = steps.some(({ draw }) => draw.some((action) => action.op === 'box' && action.cue))
     expect(late.length > 0).toBe(cued)
-    for (const seconds of late) expect(Math.abs(seconds)).toBeLessThan(0.15)
+    for (const seconds of late) expect(Math.abs(seconds)).toBeLessThan(0.15 * speed)
   }, 60_000)
 })
