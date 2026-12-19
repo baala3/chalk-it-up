@@ -4,7 +4,7 @@ import { AskAbout } from './AskAbout'
 import { BoardView } from './board/BoardView'
 import { Engine, type Target } from './board/engine'
 import { boardPdf } from './board/pdf'
-import { IconButton, Status } from './Icon'
+import { Icon, IconButton, Status } from './Icon'
 import { Lesson } from './lesson'
 import { ProgressBar } from './ProgressBar'
 import { type MenuItem, Tutor } from './tutor'
@@ -97,9 +97,10 @@ export default function App() {
       <header>
         <Status state={state} />
         <h1 title={tutor.topic}>{tutor.topic || 'Whiteboard'}</h1>
-        <label>
-          Lessons
+        <label title="Lessons">
+          <Icon name="book" />
           <select
+            aria-label="Lessons"
             value={tutor.chosen}
             disabled={!tutor.connected}
             onChange={(event) => {

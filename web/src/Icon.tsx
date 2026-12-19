@@ -41,10 +41,16 @@ const DRAWN = {
       <path d="M13 20h8" />
     </>
   ),
+  book: (
+    <>
+      <path d="M12 7v13" />
+      <path d="M12 7a4 4 0 0 0-4-3H3v13h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6V4h-5a4 4 0 0 0-4 3z" />
+    </>
+  ),
   tick: <path d="m5 12.5 4.5 4.5L19 7.5" />,
 }
 
-function Icon({ name }: { name: keyof typeof DRAWN }) {
+export function Icon({ name }: { name: keyof typeof DRAWN }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
       {DRAWN[name]}
