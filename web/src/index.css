@@ -92,7 +92,8 @@ main {
   gap: 0.5rem;
 }
 
-.hint {
+.hint,
+.working {
   position: absolute;
   top: 0.75rem;
   left: 50%;
@@ -103,6 +104,67 @@ main {
   background: #fdebc8;
   color: #7a4a05;
   pointer-events: none;
+}
+
+.working {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 1.5rem;
+  background: #dbe8fc;
+  box-shadow: 0 2px 8px rgb(30 42 74 / 0.12);
+  color: #1d4f9e;
+  font-weight: 500;
+  white-space: nowrap;
+  /* A short wait needs no notice */
+  animation: appear 0.25s 0.4s backwards;
+}
+
+.dots {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.dots i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentcolor;
+  animation: pulse 1.2s infinite ease-in-out;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  70%,
+  100% {
+    opacity: 0.3;
+  }
+
+  35% {
+    opacity: 1;
+    translate: 0 -0.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots i {
+    animation: none;
+  }
 }
 
 .board svg {

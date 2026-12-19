@@ -38,6 +38,8 @@ export class Tutor {
   topic = ''
   /** Whether the agent owes an answer. */
   asked = false
+  /** Whether the agent has heard the question. */
+  heard = true
   private moved = false
   private socket: WebSocket | null = null
   private retry: ReturnType<typeof setTimeout> | undefined
@@ -88,7 +90,7 @@ export class Tutor {
   explain({ name, diagram }: Target, question: string): void {
     const steps = this.lesson.continueFrom()
     this.reset()
-    this.asked = true
+    this.asked = this.heard = true
     this.send({ type: 'explain', about: name, diagram, question, steps, unheard: this.lesson.unheard })
   }
 
@@ -127,6 +129,7 @@ export class Tutor {
         this.notice = message.text
         return
       case 'asked':
+        this.heard = message.listening
         this.notice = message.listening
           ? 'Your agent is working on the answer.'
           : 'Your agent is not listening. Tell it: answer my question on the whiteboard.'

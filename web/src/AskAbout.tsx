@@ -46,8 +46,8 @@ export function AskAbout({ target, stops, canAsk, maxLength, style, onAsk, onCan
       />
       <p className={stops ? 'warning' : undefined}>
         {stops
-          ? 'This lesson will stop here. The answer starts a new diagram below it.'
-          : 'The answer starts a new diagram below.'}
+          ? 'This lesson will stop here. The answer starts a new diagram below it, and will be saved as a new lesson.'
+          : 'The answer starts a new diagram below, and will be saved as a new lesson.'}
       </p>
       <div>
         <button type="button" onClick={onCancel}>

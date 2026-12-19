@@ -248,7 +248,9 @@ class Stage:
                 if self._waiter is not me:
                     return {"type": "replaced"}
                 if self._asked:
-                    follow_up, _ = self._asked
+                    follow_up, asker = self._asked
+                    # The agent may not have been listening when it was asked
+                    await self._send(asker, {"type": "asked", "listening": True})
                     return {
                         "type": "question",
                         "about": follow_up.about,

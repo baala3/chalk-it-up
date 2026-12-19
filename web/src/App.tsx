@@ -184,6 +184,16 @@ export default function App() {
             <code>/whiteboard How does login work in this project?</code>
           </div>
         )}
+        {state === 'thinking' && tutor.heard && (
+          <p className="working" aria-hidden="true">
+            {tutor.asked ? 'Thinking about your question' : 'Preparing the next part'}
+            <span className="dots">
+              <i />
+              <i />
+              <i />
+            </span>
+          </p>
+        )}
         {state === 'paused' && drawn && !asking && <p className="hint">{hint}</p>}
         {!engine.following && state !== 'idle' && !asking && (
           <button className="follow" onClick={() => engine.follow()}>

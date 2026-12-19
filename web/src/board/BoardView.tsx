@@ -17,7 +17,7 @@ interface Props {
 }
 
 /** Pixels that a question box needs above or below its target. */
-const ROOM = 225
+const ROOM = 235
 
 /** Beside a target: below it, or above it if only there is room. */
 function beside({ rect }: Target, { camera, sheet, scale }: Engine): CSSProperties {

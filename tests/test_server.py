@@ -175,6 +175,7 @@ def test_a_question_waits_for_the_agent(agent):
         socket.send_json(EXPLAIN)
         assert page.until("asked")["listening"] is False
         assert agent.get("/api/wait").json()["about"] == "Cache"
+        assert page.until("asked")["listening"] is True
         # An agent that lost its place can hear it again
         assert agent.get("/api/wait").json()["about"] == "Cache"
 
