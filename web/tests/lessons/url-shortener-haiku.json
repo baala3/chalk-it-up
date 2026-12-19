@@ -1,0 +1,15 @@
+{"steps": [
+  {"say": "Let's design a URL shortener that handles massive traffic.", "draw": []},
+  {"say": "Users send a long URL, and the service returns a short code.", "draw": [{"op": "box", "id": "client", "label": "Browser", "kind": "client"}, {"op": "box", "id": "api", "label": "API server", "kind": "service"}, {"op": "arrow", "from": "client", "to": "api", "label": "POST long URL", "style": "solid"}]},
+  {"say": "The API generates a short key and stores the mapping in a database.", "draw": [{"op": "box", "id": "db", "label": "Key-value store", "kind": "db"}, {"op": "arrow", "from": "api", "to": "db", "label": "save code to URL", "style": "solid"}]},
+  {"say": "When someone visits the short link, the API looks up the key and redirects them.", "draw": [{"op": "arrow", "from": "client", "to": "api", "label": "GET short code", "style": "dashed"}, {"op": "arrow", "from": "api", "to": "db", "label": "lookup", "style": "solid"}]},
+  {"say": "Reads far outnumber writes, so a cache in front of the database absorbs most lookups.", "draw": [{"op": "box", "id": "cache", "label": "Cache", "kind": "cache"}, {"op": "arrow", "from": "api", "to": "cache", "label": "check first", "style": "solid"}, {"op": "highlight", "target": "cache"}]},
+  {"say": "To scale, we run many stateless API servers behind a load balancer.", "draw": [{"op": "box", "id": "lb", "label": "Load balancer", "kind": "service"}, {"op": "arrow", "from": "client", "to": "lb", "label": "requests", "style": "solid"}, {"op": "arrow", "from": "lb", "to": "api", "label": "distribute", "style": "solid"}]},
+  {"say": "Short codes come from a counter or random base-62 generator, so each one is unique.", "draw": [{"op": "note", "text": "base-62: a-z, A-Z, 0-9", "near": "api"}]},
+  {"say": "Partitioning the key space across database shards lets storage grow horizontally.", "draw": [{"op": "group", "id": "shards", "label": "Sharded storage", "members": ["db"]}, {"op": "underline", "target": "shards"}]},
+  {"say": "Together these pieces handle billions of redirects with low latency.", "draw": []},
+  {"say": "A bigger database helps for a while, but it hits limits fast.", "draw": []},
+  {"say": "One machine has a ceiling on storage, memory, and how many requests it can serve at once.", "draw": [{"op": "note", "text": "single machine: capacity ceiling", "near": "db"}]},
+  {"say": "Scaling up is expensive, and a single node is a single point of failure.", "draw": [{"op": "highlight", "target": "db"}]},
+  {"say": "Sharding splits the keys across many smaller databases, so each one handles a slice of the load.", "draw": [{"op": "underline", "target": "shards"}]}
+]}

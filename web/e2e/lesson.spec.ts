@@ -1,0 +1,265 @@
+import { readFile } from 'node:fs/promises'
+
+import { expect, type Page, test, type WebSocketRoute } from '@playwright/test'
+
+const ink = (page: Page) =>
+  page.locator('.board').evaluate((board) =>
+    [...board.querySelectorAll('g:not(.pen) > path')].map((path) => path.getAttribute('d')).join(),
+  )
+
+const STEPS = [
+  { say: 'Every request starts at the client.', draw: [{ op: 'box', id: 'client', label: 'Client', cue: 'client' }] },
+  {
+    say: 'It talks to the server.',
+    draw: [
+      { op: 'box', id: 'api', label: 'Server', kind: 'db', cue: 'server' },
+      { op: 'arrow', from: 'client', to: 'api', cue: 'talks' },
+    ],
+  },
+]
+
+const EXAMPLES = ['First example', 'Second example'].map((question) => ({ id: question, question, saved: false }))
+
+/** The second does not fit under the first on one screen. */
+const TWO_DIAGRAMS = ['One', 'Two'].map((title) => ({
+  say: 'Here is another way to do it.',
+  draw: [
+    { op: 'diagram', title },
+    ...['a', 'b', 'c', 'd'].flatMap((id) => [
+      { op: 'box', id, label: id },
+      ...(id === 'a' ? [] : [{ op: 'arrow', from: 'a', to: id }]),
+    ]),
+  ],
+}))
+
+const ANSWER = [
+  {
+    say: 'Let us look inside it.',
+    asked: 'Client: Why?',
+    draw: [{ op: 'diagram', title: 'Inside' }, { op: 'box', id: 'client', label: 'Part' }],
+  },
+]
+
+type Steps = { say: string; draw: object[]; asked?: string }[]
+
+/** The server, with silence for a voice. Returns the agent's part: putting a lesson on the board. */
+async function serve(page: Page) {
+  const sockets: WebSocketRoute[] = []
+  let run = 0
+  const teach = (steps: Steps, question = 'How do servers work?', follows = false) => {
+    const send = (message: object) => sockets.at(-1)!.send(JSON.stringify({ run: `${run}`, ...message }))
+    run++
+    send({ type: 'lesson', question, follows })
+    for (const step of steps) {
+      send({ type: 'step', step })
+      const words = step.say.split(' ').map((word, i) => ({ word, start: i * 0.2 }))
+      const audio = Buffer.alloc(words.length * 0.2 * 24000 * 2).toString('base64')
+      send({ type: 'speech', words, sampleRate: 24000, audio })
+    }
+    send({ type: 'end' })
+  }
+  // Playwright's own look at the page would otherwise count as the learner's click
+  await page.addInitScript(() => {
+    let hasBeenActive = false
+    addEventListener('pointerdown', () => (hasBeenActive = true), true)
+    Object.defineProperty(navigator, 'userActivation', { get: () => ({ hasBeenActive }) })
+  })
+  await page.routeWebSocket('**/ws', (socket) => {
+    sockets.push(socket)
+    socket.onMessage((data) => {
+      const request = JSON.parse(String(data))
+      if (request.type === 'ready') socket.send(JSON.stringify({ type: 'hello', lessons: EXAMPLES }))
+      if (request.type === 'teach') teach(STEPS, request.lesson)
+      if (request.type === 'explain') {
+        explained.push(request)
+        socket.send(JSON.stringify({ type: 'asked', listening: true }))
+      }
+    })
+  })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled()
+  return { teach, send: (message: object) => sockets.at(-1)!.send(JSON.stringify(message)) }
+}
+
+let errors: string[]
+/** Follow-up questions the server was sent. */
+let explained: { about: string; question: string; steps: object[] }[]
+test.beforeEach(({ page }) => {
+  errors = []
+  explained = []
+  page.on('pageerror', (error) => errors.push(error.message))
+})
+test.afterEach(() => expect(errors).toEqual([]))
+
+test('teaches a lesson to the end and leaves the diagram up', async ({ page }) => {
+  await serve(page)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.locator('.caption')).toContainText('Every request')
+  await expect(page.getByText('Teaching')).toBeVisible()
+  await expect(page.locator('.caption')).toContainText('It talks', { timeout: 15_000 })
+  await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
+  expect((await ink(page)).length).toBeGreaterThan(1000)
+})
+
+test('an interruption holds the board still until the tutor carries on', async ({ page }) => {
+  await serve(page)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect.poll(() => ink(page)).not.toBe('')
+  await page.getByRole('button', { name: 'Interrupt' }).click()
+  await page.waitForTimeout(300)
+  const held = await ink(page)
+  await page.waitForTimeout(1500)
+  expect(await ink(page)).toBe(held)
+  await expect(page.locator('.pen')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Carry on' }).click()
+  await expect.poll(() => ink(page)).not.toBe(held)
+})
+
+test('Clear board empties the board and ends the lesson', async ({ page }) => {
+  await serve(page)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect.poll(() => ink(page)).not.toBe('')
+  await page.getByRole('button', { name: 'Clear board' }).click()
+  await page.waitForTimeout(500)
+  expect(await ink(page)).toBe('')
+  await expect(page.getByText('Idle')).toBeVisible()
+})
+
+test('scrolls to a new diagram, and leaves the student free to look back', async ({ page }) => {
+  const agent = await serve(page)
+  const board = page.getByRole('region', { name: 'Whiteboard' })
+  const scrolled = () => board.evaluate((element) => element.scrollTop)
+  const back = page.getByRole('button', { name: 'Back to the pen' })
+  expect(await board.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0)
+
+  agent.teach(TWO_DIAGRAMS)
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
+  await expect.poll(scrolled, { timeout: 40_000 }).toBeGreaterThan(200)
+  await expect(back).toBeHidden()
+
+  await board.hover()
+  await page.mouse.wheel(0, -2000)
+  await expect(back).toBeVisible()
+  await page.waitForTimeout(1000)
+  // The board's own last bit of scrolling can land just after the wheel
+  expect(await scrolled()).toBeLessThan(30)
+  await back.click()
+  await expect.poll(scrolled).toBeGreaterThan(200)
+  await expect(back).toBeHidden()
+})
+
+test('downloads the board as a PDF', async ({ page }) => {
+  const agent = await serve(page)
+  const button = page.getByRole('button', { name: 'Download PDF' })
+  await expect(button).toBeDisabled()
+  agent.teach(STEPS)
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
+  await expect.poll(async () => (await ink(page)).length).toBeGreaterThan(1000)
+  const downloading = page.waitForEvent('download')
+  await button.click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('how-do-servers-work.pdf')
+  const pdf = await readFile(await download.path(), 'latin1')
+  expect(pdf.startsWith('%PDF-')).toBe(true)
+  expect(pdf).toContain('/Count 1 ')
+})
+
+test('the progress bar jumps forward and back', async ({ page }) => {
+  await serve(page)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  const progress = page.getByRole('slider', { name: 'Progress' })
+  const caption = page.locator('.caption')
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Part 1 of 2')
+  await progress.locator('.part').nth(1).click()
+  await expect(caption).toContainText('It talks')
+  // What the first step draws is there at once
+  expect((await ink(page)).length).toBeGreaterThan(1000)
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Part 2 of 2')
+  await progress.press('ArrowLeft')
+  await expect(caption).toContainText('Every request')
+
+  await progress.press('End')
+  await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
+  await progress.locator('.part').first().click()
+  await expect(caption).toContainText('Every request')
+})
+
+test('answers a question about part of the drawing, below it on the same board', async ({ page }) => {
+  const agent = await serve(page)
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.locator('.caption')).toContainText('It talks')
+  const client = page.getByRole('button', { name: 'Ask about Client' })
+  const form = page.getByRole('form', { name: 'Ask about Client' })
+
+  // Changing your mind carries on with the lesson
+  await client.click()
+  await expect(page.getByText('Paused')).toBeVisible()
+  await expect(form).toContainText('This lesson will stop here.')
+  await page.keyboard.press('Escape')
+  await expect(form).toBeHidden()
+  await expect(page.getByText('Teaching')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Interrupt' }).click()
+  await expect(page.locator('.hint')).toBeVisible()
+  await client.click()
+  await page.keyboard.type('Why?')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.caption')).toContainText('Your agent is working on the answer.')
+  agent.teach(ANSWER, 'Client: Why?', true)
+  await expect(page.locator('.caption')).toContainText('Let us look inside it.')
+  expect(explained).toMatchObject([{ about: 'Client', question: 'Why?', steps: STEPS }])
+  await expect(page.locator('.divider')).toHaveCount(1)
+  await expect(page.getByRole('slider', { name: 'Progress' })).toHaveAttribute('aria-valuetext', 'Part 3 of 3')
+  // The old drawing is still there
+  await expect(client).toBeAttached()
+  await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: 'Ask about Part' })).toBeVisible()
+})
+
+test('a lesson from the agent waits for one click, and the next one does not', async ({ page }) => {
+  const agent = await serve(page)
+  await expect(page.getByText('What would you like to understand?')).toBeVisible()
+  agent.teach(STEPS, 'What is a server?')
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('What is a server?')
+  await page.waitForTimeout(500)
+  expect(await ink(page)).toBe('')
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
+  await expect.poll(() => ink(page)).not.toBe('')
+
+  agent.teach(TWO_DIAGRAMS, 'Another question')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Another question')
+  await expect(page.locator('.caption')).toContainText('Here is another way')
+})
+
+test('says what is going on', async ({ page }) => {
+  const agent = await serve(page)
+  const caption = page.locator('.caption')
+  agent.send({ type: 'notice', text: 'Downloading the voice. This happens only once: 40%' })
+  await expect(caption).toContainText('40%')
+  agent.send({ type: 'saved', lesson: '1', lessons: [{ id: '1', question: 'Mine', saved: true }, ...EXAMPLES] })
+  await expect(page.getByLabel('Lessons').locator('option:checked')).toHaveText('Mine')
+  agent.send({ type: 'asked', listening: false })
+  await expect(caption).toContainText('Your agent is not listening.')
+})
+
+test('says so when the server has stopped', async ({ page }) => {
+  await page.routeWebSocket('**/ws', (socket) => socket.close())
+  await page.goto('/')
+  await expect(page.locator('.caption')).toContainText('The board has lost its connection.')
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled()
+})
+
+test('Restart replays the lesson on the board, whatever the menu says', async ({ page }) => {
+  const agent = await serve(page)
+  const restart = page.getByRole('button', { name: 'Restart' })
+  await expect(restart).toBeDisabled()
+  agent.teach(STEPS)
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
+  await page.getByLabel('Lessons').selectOption('Second example')
+  await expect(page.locator('.caption')).toContainText('It talks')
+  await restart.click()
+  await expect(page.locator('.caption')).toContainText('Every request')
+  await page.getByRole('button', { name: 'Clear board' }).click()
+  await expect(restart).toBeDisabled()
+})

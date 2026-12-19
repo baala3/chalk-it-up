@@ -1,0 +1,37 @@
+{"question": "How would you design a chat app like WhatsApp?", "steps": [
+  {"say": "Let's design a chat app, from one message outwards.", "draw": [
+    {"op": "diagram", "title": "One chat server", "cue": "design"}]},
+  {"say": "Ana sends Ben a message, and a chat server passes it on.", "draw": [
+    {"op": "box", "id": "ana", "label": "Ana", "kind": "client", "cue": "Ana"},
+    {"op": "box", "id": "chat", "label": "Chat server", "cue": "chat server"},
+    {"op": "arrow", "from": "ana", "to": "chat", "label": "message", "cue": "passes"}]},
+  {"say": "Ben should see it at once, so his phone keeps a connection open. We use a web socket, because the server can push without being asked.", "draw": [
+    {"op": "box", "id": "ben", "label": "Ben", "kind": "client", "cue": "Ben"},
+    {"op": "arrow", "from": "chat", "to": "ben", "label": "push", "cue": "connection"},
+    {"op": "note", "text": "WebSocket stays open", "near": "chat", "cue": "web socket"}]},
+  {"say": "But what if Ben is offline? We save every message in a database before we confirm it, so nothing is lost.", "draw": [
+    {"op": "box", "id": "db", "label": "Messages", "kind": "db", "cue": "message"},
+    {"op": "arrow", "from": "chat", "to": "db", "label": "save first", "cue": "before"},
+    {"op": "note", "text": "Save, then confirm", "near": "db", "cue": "confirm"}]},
+  {"say": "One server holds roughly a hundred thousand open connections. That is a limit we will hit.", "draw": [
+    {"op": "note", "text": "~100k connections each", "near": "chat", "cue": "hundred thousand"}]},
+  {"say": "With millions of people we need many servers, so let's draw that below. Everyone connects to whichever one is free. Say Ana is on server one.", "draw": [
+    {"op": "diagram", "title": "Many chat servers", "cue": "many servers"},
+    {"op": "box", "id": "ana", "label": "Ana", "kind": "client", "cue": "Ana"},
+    {"op": "box", "id": "chat1", "label": "Chat server 1", "cue": "server one"},
+    {"op": "arrow", "from": "ana", "to": "chat1"}]},
+  {"say": "Ben is probably on a different one, so the servers talk through a message broker. Each server listens only for its own people.", "draw": [
+    {"op": "box", "id": "broker", "label": "Broker", "kind": "queue", "cue": "broker"},
+    {"op": "arrow", "from": "chat1", "to": "broker", "cue": "each"},
+    {"op": "box", "id": "chat2", "label": "Chat server 2", "cue": "listens"},
+    {"op": "arrow", "from": "broker", "to": "chat2"}]},
+  {"say": "Server two hears the message, and pushes it to Ben.", "draw": [
+    {"op": "box", "id": "ben", "label": "Ben", "kind": "client", "cue": "Ben"},
+    {"op": "arrow", "from": "chat2", "to": "ben", "label": "push"}]},
+  {"say": "Here is the weak spot. If a chat server dies, all its connections drop together, and everyone reconnects in the same second.", "draw": [
+    {"op": "highlight", "target": "chat2", "cue": "dies"},
+    {"op": "note", "text": "Dies: all reconnect at once", "near": "chat2", "cue": "reconnects"}]},
+  {"say": "The fix is for each phone to wait a short random time, then ask for whatever it missed.", "draw": [
+    {"op": "note", "text": "Fix: wait a random time", "near": "chat2", "cue": "random"}]},
+  {"say": "So remember the order: save it, pass it on, and let people catch up.", "draw": []}
+]}

@@ -1,0 +1,37 @@
+{"question": "How does a URL shortener work at scale?", "steps": [
+  {"say": "Let's build a URL shortener, one piece at a time.", "draw": [
+    {"op": "diagram", "title": "One server", "cue": "build"}]},
+  {"say": "Every request starts at the client, which talks to our API server.", "draw": [
+    {"op": "box", "id": "client", "label": "Client", "kind": "client", "cue": "client"},
+    {"op": "box", "id": "api", "label": "API server", "cue": "API"},
+    {"op": "arrow", "from": "client", "to": "api", "cue": "talks"}]},
+  {"say": "The server keeps each short code and its long address in a database.", "draw": [
+    {"op": "box", "id": "db", "label": "Database", "kind": "db", "cue": "database"},
+    {"op": "arrow", "from": "api", "to": "db", "label": "code to URL"}]},
+  {"say": "Reads far outnumber writes, so we put a cache next to the server and check it first. It keeps popular links in memory, so most reads stop there.", "draw": [
+    {"op": "note", "text": "100 reads per write", "near": "db", "cue": "outnumber"},
+    {"op": "box", "id": "cache", "label": "Redis cache", "kind": "cache", "cue": "cache"},
+    {"op": "arrow", "from": "api", "to": "cache", "label": "lookup", "cue": "check"},
+    {"op": "note", "text": "Popular links in memory", "near": "cache", "cue": "popular"},
+    {"op": "note", "text": "Most reads stop here", "near": "cache", "cue": "most"}]},
+  {"say": "One server can only take so much traffic. So let's draw it again for many servers. Now the client talks to a load balancer, which spreads the traffic out.", "draw": [
+    {"op": "diagram", "title": "Many servers", "cue": "draw it again"},
+    {"op": "box", "id": "client", "label": "Client", "kind": "client", "cue": "client"},
+    {"op": "box", "id": "lb", "label": "Load balancer", "cue": "load balancer"},
+    {"op": "arrow", "from": "client", "to": "lb"}]},
+  {"say": "Behind it are our API servers. Any of them can answer any request, because they all share the same storage.", "draw": [
+    {"op": "box", "id": "api", "label": "API servers", "cue": "API"},
+    {"op": "arrow", "from": "lb", "to": "api"},
+    {"op": "box", "id": "storage", "label": "Cache and database", "kind": "db", "cue": "storage"},
+    {"op": "arrow", "from": "api", "to": "storage"}]},
+  {"say": "Clicks go onto a queue, and an outside analytics service counts them later.", "draw": [
+    {"op": "box", "id": "clicks", "label": "Click events", "kind": "queue", "cue": "queue"},
+    {"op": "arrow", "from": "api", "to": "clicks", "style": "dashed", "cue": "queue"},
+    {"op": "box", "id": "stats", "label": "Analytics", "kind": "external", "cue": "analytics"},
+    {"op": "arrow", "from": "clicks", "to": "stats", "style": "dashed", "cue": "counts"}]},
+  {"say": "If the storage goes down, no link works, so it is a single point of failure. The fix is a replica, a second copy that is ready to take over.", "draw": [
+    {"op": "note", "text": "Single point of failure", "near": "storage", "cue": "single"},
+    {"op": "note", "text": "Fix: a replica standing by", "near": "storage", "cue": "replica"},
+    {"op": "highlight", "target": "storage", "cue": "take over"}]},
+  {"say": "So remember: keep the servers simple, share the storage, and always have a second copy.", "draw": []}
+]}

@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+# Built by `npm run build` in web/, and packed into the wheel
+src/whiteboard/web/
+test-results/
+playwright-report/

@@ -1,0 +1,9 @@
+{"steps": [
+  {"say": "Let's design a rate limiter for a public API.", "draw": []},
+  {"say": "Clients send requests to the API, and a limiter decides whether each one is allowed.", "draw": [{"op": "box", "id": "client", "label": "Client", "kind": "client"}, {"op": "box", "id": "api", "label": "API server", "kind": "service"}, {"op": "arrow", "from": "client", "to": "api", "label": "request", "style": "solid"}]},
+  {"say": "The limiter sits in front of the API and checks a counter for each client.", "draw": [{"op": "box", "id": "limiter", "label": "Rate limiter", "kind": "service"}, {"op": "arrow", "from": "client", "to": "limiter", "label": "check", "style": "solid"}, {"op": "arrow", "from": "limiter", "to": "api", "label": "allowed", "style": "solid"}]},
+  {"say": "Those counters live in a fast shared store, so every API server sees the same counts.", "draw": [{"op": "box", "id": "store", "label": "Counter store", "kind": "cache"}, {"op": "arrow", "from": "limiter", "to": "store", "label": "increment count", "style": "solid"}, {"op": "highlight", "target": "store"}]},
+  {"say": "A token bucket is a common algorithm, where each client gets a bucket that refills at a steady rate.", "draw": [{"op": "note", "text": "token bucket: refill rate + burst size", "near": "limiter"}]},
+  {"say": "If the bucket is empty, the limiter rejects the request with a 429 status.", "draw": [{"op": "arrow", "from": "limiter", "to": "client", "label": "429 Too Many Requests", "style": "dashed"}]},
+  {"say": "Rejected requests cost nothing downstream, which protects the API from overload.", "draw": [{"op": "underline", "target": "limiter"}]}
+]}

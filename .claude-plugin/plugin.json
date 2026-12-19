@@ -1,0 +1,8 @@
+{
+  "name": "whiteboard",
+  "version": "0.1.0",
+  "description": "Your agent explains things out loud while drawing them on a whiteboard in your browser",
+  "author": {
+    "name": "baala3"
+  }
+}
