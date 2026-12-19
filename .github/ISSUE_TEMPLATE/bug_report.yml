@@ -1,0 +1,27 @@
+name: Bug report
+description: Something went wrong with a lesson
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      description: "Printed by: uvx --python 3.12 chalk-it-up --version"
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: System, browser and agent
+      placeholder: Ubuntu 24.04 in WSL, Chrome, Claude Code
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Log
+      description: The contents of ~/.chalk-it-up/server.log. Remove anything private first.
+      render: text
