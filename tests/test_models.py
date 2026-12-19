@@ -2,7 +2,7 @@ import hashlib
 
 import pytest
 
-from whiteboard import models
+from chalk_it_up import models
 
 
 @pytest.fixture

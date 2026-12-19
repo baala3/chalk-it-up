@@ -7,9 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from whiteboard.library import Library
-from whiteboard.server import create_app
-from whiteboard.tts import Speech, WordTiming
+from chalk_it_up.library import Library
+from chalk_it_up.server import create_app
+from chalk_it_up.tts import Speech, WordTiming
 
 PAGE = {"origin": "http://localhost:8766", "host": "localhost:8766"}
 BOX = {"op": "box", "id": "a", "label": "Cache", "cue": "cache"}
@@ -29,7 +29,7 @@ def library(tmp_path):
 @pytest.fixture
 def agent(library):
     app = create_app(lambda report: FakeVoice(), library)
-    with TestClient(app, "http://localhost", headers={"x-whiteboard": "1"}) as client:
+    with TestClient(app, "http://localhost", headers={"x-chalk-it-up": "1"}) as client:
         yield client
 
 
@@ -231,7 +231,7 @@ def test_says_when_the_voice_cannot_be_loaded(library):
 
     app = create_app(broken, library)
     with (
-        TestClient(app, "http://localhost", headers={"x-whiteboard": "1"}) as agent,
+        TestClient(app, "http://localhost", headers={"x-chalk-it-up": "1"}) as agent,
         agent.websocket_connect("/ws", headers=PAGE) as socket,
     ):
         page = Page(socket)
@@ -252,7 +252,7 @@ def test_other_websites_cannot_act_as_the_agent(library):
     app = create_app(lambda report: FakeVoice(), library)
     with TestClient(app, "http://localhost") as website:
         assert website.post("/api/start", json=LESSON).status_code == 403
-    with TestClient(app, "http://evil.example", headers={"x-whiteboard": "1"}) as website:
+    with TestClient(app, "http://evil.example", headers={"x-chalk-it-up": "1"}) as website:
         assert website.post("/api/start", json=LESSON).status_code == 403
 
 

@@ -1,9 +1,13 @@
 [project]
-name = "whiteboard-skill"
+name = "chalk-it-up"
 version = "0.1.0"
 description = "Your coding agent explains things out loud while drawing them on a whiteboard"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "web/src/board/EMSTech-OFL.txt"]
+authors = [{ name = "baala3" }]
+keywords = ["agent-skills", "claude-code", "whiteboard", "diagrams", "text-to-speech"]
 dependencies = [
     "fastapi>=0.168.3",
     "kokoro-onnx>=0.6.1",
@@ -14,8 +18,12 @@ dependencies = [
     "websockets>=17.4",
 ]
 
+[project.urls]
+Homepage = "https://github.com/baala3/chalk-it-up"
+Issues = "https://github.com/baala3/chalk-it-up/issues"
+
 [project.scripts]
-whiteboard-skill = "whiteboard.cli:main"
+chalk-it-up = "chalk_it_up.cli:main"
 
 [dependency-groups]
 dev = ["httpx>=0.29.0", "pytest>=8", "ruff>=0.14"]
@@ -25,12 +33,13 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/whiteboard"]
-artifacts = ["src/whiteboard/web"]
+packages = ["src/chalk_it_up"]
+artifacts = ["src/chalk_it_up/web"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "skills", "README.md"]
-artifacts = ["src/whiteboard/web"]
+# With the source of the page, as the licence asks
+include = ["/src", "/tests", "/skills", "/web", "/uv.lock"]
+artifacts = ["src/chalk_it_up/web"]
 
 [tool.ruff]
 line-length = 100

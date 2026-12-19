@@ -326,7 +326,7 @@ test('choosing a lesson starts it, and the menu shows what is on the board', asy
   await expect(title).toHaveText('Second example')
 
   await page.getByRole('button', { name: 'Clear board' }).click()
-  await expect(title).toHaveText('Whiteboard')
+  await expect(title).toHaveText('Chalk it up')
   await expect(chosen).toHaveText('Choose a lesson')
   await pick(page, 'Second example')
   await expect(page.locator('.caption')).toContainText('Every request')

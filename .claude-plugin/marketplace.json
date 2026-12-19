@@ -1,12 +1,12 @@
 {
-  "name": "whiteboard",
+  "name": "chalk-it-up",
   "owner": {
     "name": "baala3"
   },
   "description": "Spoken lessons, drawn on a whiteboard",
   "plugins": [
     {
-      "name": "whiteboard",
+      "name": "chalk-it-up",
       "source": "./",
       "description": "Your agent explains things out loud while drawing them on a whiteboard in your browser"
     }

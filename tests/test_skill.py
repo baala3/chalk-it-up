@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from whiteboard import lessons
-from whiteboard.board_script import Box, Diagram, Note, StepParser, cue_is_spoken
-from whiteboard.cli import COMMAND, GUIDE
-from whiteboard.library import EXAMPLES
-from whiteboard.stage import read_steps
+from chalk_it_up import lessons
+from chalk_it_up.board_script import Box, Diagram, Note, StepParser, cue_is_spoken
+from chalk_it_up.cli import COMMAND, GUIDE
+from chalk_it_up.library import EXAMPLES
+from chalk_it_up.stage import read_steps
 
 ROOT = Path(__file__).parents[1]
-SKILL = (ROOT / "skills/whiteboard/SKILL.md").read_text(encoding="utf-8")
+SKILL = (ROOT / "skills/chalk-it-up/SKILL.md").read_text(encoding="utf-8")
 
 
 def test_the_skill_sends_the_agent_to_the_guide():

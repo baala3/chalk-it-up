@@ -28,7 +28,7 @@ function save(file: Blob, name: string): void {
 
 /** "How does DNS work?" becomes "how-does-dns-work.pdf". */
 const fileName = (topic: string) =>
-  `${topic.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)?.join('-').slice(0, 80) || 'whiteboard'}.pdf`
+  `${topic.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)?.join('-').slice(0, 80) || 'chalk-it-up'}.pdf`
 
 function LessonList({ name, lessons }: { name: string; lessons: MenuItem[] }) {
   if (lessons.length === 0) return null
@@ -96,7 +96,7 @@ export default function App() {
     <main>
       <header>
         <Status state={state} />
-        <h1 title={tutor.topic}>{tutor.topic || 'Whiteboard'}</h1>
+        <h1 title={tutor.topic}>{tutor.topic || 'Chalk it up'}</h1>
         <label title="Lessons">
           <Icon name="book" />
           <select
@@ -183,8 +183,8 @@ export default function App() {
           <div className="welcome">
             <h2>What would you like to understand?</h2>
             <p>Ask your agent, for example:</p>
-            <code>/whiteboard How does Kafka work?</code>
-            <code>/whiteboard How does login work in this project?</code>
+            <code>/chalk-it-up How does Kafka work?</code>
+            <code>/chalk-it-up How does login work in this project?</code>
           </div>
         )}
         {state === 'thinking' && tutor.heard && (

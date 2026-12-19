@@ -14,12 +14,12 @@ import numpy as np
 from fastapi import WebSocket
 from pydantic import BaseModel, Field, StringConstraints
 
-from whiteboard.board_script import InvalidStep, Step, StepParser, cue_is_spoken
-from whiteboard.library import Library
+from chalk_it_up.board_script import InvalidStep, Step, StepParser, cue_is_spoken
+from chalk_it_up.library import Library
 
 if TYPE_CHECKING:
     # Slow to import, so it is left to the thread that loads the voice
-    from whiteboard.tts import Speech
+    from chalk_it_up.tts import Speech
 
 MAX_QUESTION = 500
 # An agent that said there was more to come, and then went quiet

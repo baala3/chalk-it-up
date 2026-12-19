@@ -4,10 +4,10 @@ import { pathToFileURL } from 'node:url'
 import type { Action, Step } from '../src/board/script'
 import { seededRandom } from '../src/board/ink'
 
-/** LESSONS=folder checks other lessons, such as your own in ~/.whiteboard/lessons. */
+/** LESSONS=folder checks other lessons, such as your own in ~/.chalk-it-up/lessons. */
 const folders = process.env.LESSONS
   ? [pathToFileURL(`${process.env.LESSONS}/`)]
-  : [new URL('../../src/whiteboard/lessons/', import.meta.url), new URL('lessons/', import.meta.url)]
+  : [new URL('../../src/chalk_it_up/lessons/', import.meta.url), new URL('lessons/', import.meta.url)]
 
 export const LESSONS: [string, Step[]][] = folders.flatMap((folder) =>
   readdirSync(folder)

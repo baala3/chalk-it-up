@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import Path
 
-from whiteboard.board_script import InvalidStep, Step, StepParser
+from chalk_it_up.board_script import InvalidStep, Step, StepParser
 
 _FOLDER = Path(__file__).parent
 

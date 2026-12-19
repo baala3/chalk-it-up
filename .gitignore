@@ -5,6 +5,6 @@ __pycache__/
 node_modules/
 dist/
 # Built by `npm run build` in web/, and packed into the wheel
-src/whiteboard/web/
+src/chalk_it_up/web/
 test-results/
 playwright-report/

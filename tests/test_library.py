@@ -1,7 +1,7 @@
 import pytest
 
-from whiteboard.board_script import Step
-from whiteboard.library import MAX_LESSONS, Library
+from chalk_it_up.board_script import Step
+from chalk_it_up.library import MAX_LESSONS, Library
 
 STEPS = [Step.model_validate({"say": "One.", "draw": [{"op": "box", "id": "a", "label": "A"}]})]
 

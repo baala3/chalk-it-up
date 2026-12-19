@@ -1,4 +1,4 @@
-from whiteboard.tts import align_words
+from chalk_it_up.tts import align_words
 
 
 def spoken(phonemes):

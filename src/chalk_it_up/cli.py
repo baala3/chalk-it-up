@@ -12,11 +12,11 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from whiteboard import PORT, VERSION, home
+from chalk_it_up import PORT, VERSION, home
 
 # How an agent runs this program, without installing it first. uv would otherwise pick the
 # newest Python on the computer, which the voice may not support yet.
-COMMAND = "uvx --python 3.12 whiteboard-skill"
+COMMAND = "uvx --python 3.12 chalk-it-up"
 URL = f"http://localhost:{PORT}"
 STARTS_WITHIN = 40
 GUIDE = Path(__file__).with_name("guide.md")
@@ -36,7 +36,7 @@ def call(path: str, body: dict | None = None, timeout: float | None = 30) -> dic
     request = urllib.request.Request(
         f"http://127.0.0.1:{PORT}/api/{path}",
         data=None if body is None else json.dumps(body).encode(),
-        headers={"X-Whiteboard": "1", "Content-Type": "application/json"},
+        headers={"X-Chalk-It-Up": "1", "Content-Type": "application/json"},
     )
     # A proxy could not reach this computer's own server
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -58,9 +58,9 @@ def running() -> dict | None:
         return None
     except (Problem, ValueError):
         health = {}
-    if health.get("app") != "whiteboard":
+    if health.get("app") != "chalk-it-up":
         raise Problem(
-            f"Another program is using port {PORT}. Set WHITEBOARD_PORT to a free port number."
+            f"Another program is using port {PORT}. Set CHALK_IT_UP_PORT to a free port number."
         )
     return health
 
@@ -91,7 +91,7 @@ def start_server() -> None:
     )
     with log.open("w") as output:
         server = subprocess.Popen(
-            [sys.executable, "-m", "whiteboard.server"],
+            [sys.executable, "-m", "chalk_it_up.server"],
             stdin=subprocess.DEVNULL,
             stdout=output,
             stderr=output,
@@ -114,7 +114,7 @@ def open_browser() -> bool:
         if (health := running()) and health["open"]:
             return True
         time.sleep(0.1)
-    if os.environ.get("WHITEBOARD_NO_BROWSER"):
+    if os.environ.get("CHALK_IT_UP_NO_BROWSER"):
         return False
     if "microsoft" in platform.release().lower():
         try:
@@ -172,7 +172,7 @@ def wait(seconds: float | None) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="whiteboard-skill", description=__doc__)
+    parser = argparse.ArgumentParser(prog="chalk-it-up", description=__doc__)
     parser.add_argument("--version", action="version", version=VERSION)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("guide", help="how to write and teach a lesson")

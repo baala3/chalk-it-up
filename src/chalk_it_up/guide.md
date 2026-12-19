@@ -1,26 +1,26 @@
 # How to teach on the whiteboard
 
-You write the lesson as JSON Lines, and `uvx --python 3.12 whiteboard-skill` speaks and draws it in the learner's browser.
+You write the lesson as JSON Lines, and `uvx --python 3.12 chalk-it-up` speaks and draws it in the learner's browser.
 The learner can click any part of the drawing and ask about it, and you answer on the same board.
 
 ## What to do
 
 1. If the question is about the user's own code or files, read enough of them first to be right, and use the real names.
    Otherwise start writing at once: the learner is waiting.
-2. Send the first 3 steps with `uvx --python 3.12 whiteboard-skill start --more`, so that the lesson can begin while you write the rest.
+2. Send the first 3 steps with `uvx --python 3.12 chalk-it-up start --more`, so that the lesson can begin while you write the rest.
    The first line holds the question.
-3. Send all the other steps with `uvx --python 3.12 whiteboard-skill add`.
+3. Send all the other steps with `uvx --python 3.12 chalk-it-up add`.
    Leave out `--more` on the last batch, as that is what ends the lesson.
-4. Run `uvx --python 3.12 whiteboard-skill wait` as a background command, and tell the learner in one sentence that the lesson is on the board.
+4. Run `uvx --python 3.12 chalk-it-up wait` as a background command, and tell the learner in one sentence that the lesson is on the board.
    Do not repeat the lesson in the chat.
-   If you cannot run commands in the background, run `uvx --python 3.12 whiteboard-skill wait --seconds 100`, and run it again while it says there is no question yet.
-5. When `wait` prints a question, answer it with `uvx --python 3.12 whiteboard-skill answer`, and then run `uvx --python 3.12 whiteboard-skill wait` again.
+   If you cannot run commands in the background, run `uvx --python 3.12 chalk-it-up wait --seconds 100`, and run it again while it says there is no question yet.
+5. When `wait` prints a question, answer it with `uvx --python 3.12 chalk-it-up answer`, and then run `uvx --python 3.12 chalk-it-up wait` again.
    Stop when it says the board is closed.
 
 Always pass the steps on standard input with a quoted heredoc, so that the shell leaves the text alone:
 
 ```sh
-uvx --python 3.12 whiteboard-skill start --more <<'LESSON'
+uvx --python 3.12 chalk-it-up start --more <<'LESSON'
 {"question": "How does a cache work?"}
 {"say": "...", "draw": [...]}
 LESSON
@@ -105,7 +105,7 @@ It writes by hand while you talk, so keep the writing short:
 Reply with a short lesson that answers just that question:
 
 - It has 3 to 7 steps and 1 or 2 diagrams, with 1 to 4 notes.
-  Send it in one batch with `uvx --python 3.12 whiteboard-skill answer`.
+  Send it in one batch with `uvx --python 3.12 chalk-it-up answer`.
 - It goes below the old drawing, which you cannot change.
   No ids carry over.
 - The first step says what you will look at, and draws the title of a new diagram.

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from whiteboard.board_script import InvalidStep, StepParser, cue_is_spoken
+from chalk_it_up.board_script import InvalidStep, StepParser, cue_is_spoken
 
 
 def step(*draw, say="The client talks to the API."):

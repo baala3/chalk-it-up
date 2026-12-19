@@ -4,10 +4,10 @@ import os
 from importlib.metadata import version
 from pathlib import Path
 
-VERSION = version("whiteboard-skill")
-PORT = int(os.environ.get("WHITEBOARD_PORT", "8766"))
+VERSION = version("chalk-it-up")
+PORT = int(os.environ.get("CHALK_IT_UP_PORT", "8766"))
 
 
 def home() -> Path:
     """Where the voice and the saved lessons are kept."""
-    return Path(os.environ.get("WHITEBOARD_HOME") or Path.home() / ".whiteboard")
+    return Path(os.environ.get("CHALK_IT_UP_HOME") or Path.home() / ".chalk-it-up")

@@ -1,4 +1,4 @@
-/** The board script, as validated by the server (src/whiteboard/board_script.py). */
+/** The board script, as validated by the server (src/chalk_it_up/board_script.py). */
 
 export type BoxKind = 'service' | 'db' | 'cache' | 'queue' | 'client' | 'external'
 

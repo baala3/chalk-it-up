@@ -15,10 +15,10 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from whiteboard import PORT, VERSION, home
-from whiteboard.library import Library
-from whiteboard.models import kokoro_file
-from whiteboard.stage import FollowUp, MakeVoice, Refused, Speaker, Stage
+from chalk_it_up import PORT, VERSION, home
+from chalk_it_up.library import Library
+from chalk_it_up.models import kokoro_file
+from chalk_it_up.stage import FollowUp, MakeVoice, Refused, Speaker, Stage
 
 WEB = Path(__file__).parent / "web"
 VOICE_FILES = {"kokoro-v1.0.int8.onnx": 114_119_327, "voices-v1.0.bin": 28_214_398}
@@ -74,7 +74,7 @@ def load_voice(report: Callable[[str], None]) -> Speaker:
         done = done_before + size
     report("Getting the voice ready")
     # Slow to import, and only needed here
-    from whiteboard.tts import Voice
+    from chalk_it_up.tts import Voice
 
     return Voice(*files)
 
@@ -113,7 +113,7 @@ def create_app(
     @app.middleware("http")
     async def guard(request: Request, proceed):
         # A website cannot set this header without asking first, which is refused
-        ours = not request.url.path.startswith("/api/") or "x-whiteboard" in request.headers
+        ours = not request.url.path.startswith("/api/") or "x-chalk-it-up" in request.headers
         if not ours or not local(f"http://{request.headers.get('host', '')}"):
             return JSONResponse({"detail": "Only for this computer."}, status_code=403)
         return await proceed(request)
@@ -124,7 +124,7 @@ def create_app(
 
     @app.get("/api/health")
     async def health() -> dict:
-        return {"app": "whiteboard", "version": VERSION, "open": stage.socket is not None}
+        return {"app": "chalk-it-up", "version": VERSION, "open": stage.socket is not None}
 
     def taken(advice: list[str]) -> dict:
         return {"advice": advice, "open": stage.socket is not None}

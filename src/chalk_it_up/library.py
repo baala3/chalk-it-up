@@ -5,8 +5,8 @@ import logging
 import time
 from pathlib import Path
 
-from whiteboard import home, lessons
-from whiteboard.board_script import Step
+from chalk_it_up import home, lessons
+from chalk_it_up.board_script import Step
 
 EXAMPLES = ("url-shortener", "chat-app")
 MAX_LESSONS = 10

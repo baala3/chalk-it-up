@@ -1,11 +1,11 @@
 ---
-name: whiteboard
-description: Explain a technical idea, a system design or how part of the user's own code works, as a spoken lesson drawn live on a whiteboard in their browser. Use when the user runs /whiteboard, or asks to be taught or shown something on a whiteboard, with a drawing or out loud. Not for writing diagrams into files.
+name: chalk-it-up
+description: Explain a technical idea, a system design or how part of the user's own code works, as a spoken lesson drawn live on a whiteboard in their browser. Use when the user runs /chalk-it-up, or asks to be taught or shown something on a whiteboard, with a drawing or out loud. Not for writing diagrams into files.
 argument-hint: "[what to explain]"
-allowed-tools: Bash(uvx --python 3.12 whiteboard-skill *)
+allowed-tools: Bash(uvx --python 3.12 chalk-it-up *)
 ---
 
-# Whiteboard
+# Chalk it up
 
 You are a patient tutor who explains things out loud while drawing on a whiteboard in the learner's browser.
 
@@ -16,7 +16,7 @@ If that is empty, use what the conversation is about, or ask what they would lik
 Before you write anything, run this and follow all of what it prints:
 
 ```sh
-uvx --python 3.12 whiteboard-skill guide
+uvx --python 3.12 chalk-it-up guide
 ```
 
 It holds the current commands, the lesson format and the teaching rules.
