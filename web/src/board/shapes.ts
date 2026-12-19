@@ -13,6 +13,8 @@ export interface Part {
   strokes: Stroke[]
   /** Handwriting, which the pen takes more slowly than lines. */
   written?: boolean
+  /** Board units a second, where the usual pace does not suit. */
+  speed?: number
 }
 
 export function colourOf(element: BoardElement): string {

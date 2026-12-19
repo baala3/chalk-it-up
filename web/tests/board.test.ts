@@ -228,6 +228,55 @@ describe('engine', () => {
     expect(inView()).toBe(true)
   })
 
+  test('marks a finished lesson in view below the drawing, and rubs out the tick with the other end of the pen', async () => {
+    const { engine, actions } = await drawing(
+      ...['a', 'b', 'c', 'd', 'e'].flatMap((id, i): Action[] => [box(id), ...(i ? [{ op: 'arrow' as const, from: 'a', to: id }] : [])]),
+    )
+    engine.resize(1200, 500)
+    for (const action of actions) void engine.perform(action, 0)
+    engine.tick(1)
+    const diagrams = JSON.stringify(engine.diagrams)
+    engine.sign()
+    let furthest = 0
+    let last = engine.pen
+    let [coloured, rubbed] = [false, false]
+    for (let i = 0; i < 60 * 7; i++) {
+      engine.tick(1 / 60)
+      furthest = Math.max(furthest, Math.hypot(engine.pen[0] - last[0], engine.pen[1] - last[1]))
+      last = engine.pen
+      const [disc, tick] = engine.seal!.drawings
+      if (disc.inked > 0 && disc.inked < disc.total) {
+        coloured = true
+        expect(engine.penTurn).toBe(0)
+      }
+      if (tick.inked > 0 && tick.inked < tick.total) {
+        rubbed = true
+        expect(disc.inked).toBe(disc.total)
+        expect(engine.penTurn).toBe(1)
+      }
+    }
+    expect([coloured, rubbed]).toEqual([true, true])
+    expect(furthest).toBeLessThan(60)
+    expect(engine.seal!.drawings.every(({ inked, total }) => inked === total)).toBe(true)
+    expect(engine.penTurn).toBe(0)
+
+    const { rect } = engine.seal!
+    const [{ bounds }] = engine.diagrams
+    expect(rect.y).toBeGreaterThan(bounds.y + bounds.height)
+    expect(rect.y + rect.height).toBeLessThan(engine.camera.y + engine.camera.height)
+    // It is not part of the diagram, so it is not in the PDF either
+    expect(JSON.stringify(engine.diagrams)).toBe(diagrams)
+
+    engine.finish([])
+    expect(engine.seal).toBeNull()
+  })
+
+  test('an empty board is not marked', () => {
+    const engine = new Engine()
+    engine.sign()
+    expect(engine.seal).toBeNull()
+  })
+
   test('clearing the board drops queued work', async () => {
     const { engine, actions } = await drawing(box('a'), box('b'))
     const work = actions.map((a) => engine.perform(a, 1))

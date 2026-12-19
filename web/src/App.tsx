@@ -76,7 +76,7 @@ export default function App() {
   const resting = state === 'idle' || state === 'thinking'
   const notice = !tutor.connected && !tutor.notice
     ? 'The board has lost its connection. Ask your agent for a lesson to start it again.'
-    : tutor.notice || (state === 'idle' && drawn ? hint : '')
+    : tutor.notice || (state === 'idle' && drawn ? `${lesson.finished ? "That's all! " : ''}${hint}` : '')
 
   const pick = (target: Target) => {
     // One question at a time

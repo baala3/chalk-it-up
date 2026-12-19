@@ -9,6 +9,9 @@ export interface Rect {
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
+/** From 0 to 1, setting off and arriving gently. */
+export const ease = (t: number) => t * t * (3 - 2 * t)
+
 export const lerpRect = (a: Rect, b: Rect, t: number): Rect => ({
   x: lerp(a.x, b.x, t),
   y: lerp(a.y, b.y, t),

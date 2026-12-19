@@ -56,7 +56,7 @@ main {
   outline: none;
 }
 
-.pen {
+:is(.pen, .seal) {
   pointer-events: none;
 }
 

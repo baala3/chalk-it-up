@@ -2,6 +2,7 @@ import { type CSSProperties, memo, type ReactNode, useEffect, useLayoutEffect, u
 
 import { Pencil } from '../Pencil'
 import type { Drawing, Engine, Target } from './engine'
+import { ease } from './geometry'
 import { inkPath } from './ink'
 import type { Part } from './shapes'
 
@@ -104,7 +105,10 @@ export function BoardView({ engine, label, picked, onPick, children }: Props) {
             }}
           />
         ))}
-        <Pen x={engine.pen[0]} y={engine.pen[1]} colour={engine.penColour} />
+        <g className="seal" aria-hidden="true">
+          {engine.seal?.drawings.map((drawing) => <DrawingView key={drawing.uid} drawing={drawing} />)}
+        </g>
+        <Pen x={engine.pen[0]} y={engine.pen[1]} turn={ease(engine.penTurn)} colour={engine.penColour} />
       </svg>
       {picked && children(beside(picked, engine))}
       </div>
@@ -142,9 +146,20 @@ const Strokes = memo(function Strokes({ strokes, inked }: { strokes: Part['strok
   return d ? <path d={d} /> : null
 })
 
-function Pen({ x, y, colour }: { x: number; y: number; colour: string }) {
+/** How the pen leans, in degrees, and half its length. */
+const LEAN = 38
+const HALF = 46
+
+/** One end is at `x`, `y`: the tip, or the other one once the pen is turned over about its middle. */
+function Pen({ x, y, turn, colour }: { x: number; y: number; turn: number; colour: string }) {
+  const lean = (LEAN * Math.PI) / 180
+  const middle = `${x + HALF * Math.sin(lean)} ${y - HALF * Math.cos(lean)}`
   return (
-    <g className="pen" transform={`translate(${x} ${y}) rotate(38)`} aria-hidden="true">
+    <g
+      className="pen"
+      transform={`translate(${middle}) rotate(${LEAN + 180 * turn}) translate(0 ${HALF})`}
+      aria-hidden="true"
+    >
       <Pencil colour={colour} />
     </g>
   )

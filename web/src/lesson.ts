@@ -34,6 +34,8 @@ export class Lesson {
   /** No more steps are coming, though the voice for some may be. */
   private complete = false
   private ended = false
+  /** Taught to its last step, and not just cut off. */
+  finished = false
   /** Everything that has arrived, kept for a restart. Steps arrive ahead of their voice. */
   private steps: Step[] = []
   /** The voice of each step. The ones before `from` arrive last. */
@@ -196,7 +198,7 @@ export class Lesson {
     this.voice.stop()
     this.taught = 0
     this.current = null
-    this.running = this.held = this.paused = this.preparing = false
+    this.running = this.held = this.paused = this.preparing = this.finished = false
     this.saying = ''
     this.words = []
   }
@@ -239,7 +241,9 @@ export class Lesson {
     if (!speech) {
       this.saying = ''
       this.words = []
-      if (this.ended || (this.complete && this.taught >= this.steps.length)) this.running = false
+      this.finished = this.complete && this.taught >= this.steps.length
+      if (this.finished) this.engine.sign()
+      if (this.ended || this.finished) this.running = false
       return
     }
     if (this.bare) return this.jump(this.taught)

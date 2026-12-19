@@ -1,11 +1,12 @@
 /** Runs the pen: owns what is visible and moves it forward each frame. */
 
-import { inflate, lerp, lerpRect, type Point, type Rect, resample, union } from './geometry'
+import { ease, inflate, lerp, lerpRect, type Point, type Rect, resample, union } from './geometry'
 import { boundsOf, layOut, type Layout, type Placed, shift } from './layout'
 import { BoardModel, type BoardElement, type PreparedAction, type PreparedStep } from './model'
 import { Motion } from './pace'
 import { APPROACH } from './schedule'
 import type { Step } from './script'
+import { Seal } from './seal'
 import { colourOf, type Part, partsOf } from './shapes'
 
 const REFLOW = 0.9
@@ -34,6 +35,8 @@ const SECTION_GAP = 100
 const DIVIDED_GAP = 170
 /** Room on the right of the diagram for the pen at rest. */
 const PEN_ROOM = 60
+/** Seconds for the pen to get to where it marks the lesson as over. */
+const SIGN_APPROACH = 0.6
 const PEN_COLOUR = '#1e2a4a'
 
 export interface Drawing {
@@ -68,8 +71,6 @@ interface Job {
 
 const START: Rect = { x: -MARGIN, y: -MARGIN, ...SMALLEST_VIEW }
 
-const ease = (t: number) => t * t * (3 - 2 * t)
-
 const restIn = ({ x, y, width, height }: Rect): Point => [x + width - REST.x, y + height - REST.y]
 
 function between(a: Placed, b: Placed, t: number): Placed {
@@ -96,6 +97,10 @@ export class Engine {
   pen: Point = restIn(this.camera)
   /** Ink in the pen: the colour of what it is drawing, or drew last. */
   penColour = PEN_COLOUR
+  /** How far the pen is turned over, from 0 to 1, to rub out with its other end. */
+  penTurn = 0
+  /** The mark under a lesson that is over. Not part of any diagram. */
+  seal: Seal | null = null
 
   private from: Layout = new Map()
   private to: Layout = new Map()
@@ -203,6 +208,7 @@ export class Engine {
     const last = this.bounds.at(-1)
     const bottom = Math.max(
       last ? last.y + last.height + MARGIN : 0,
+      this.seal ? this.seal.rect.y + this.seal.rect.height + MARGIN : 0,
       this.view.y + this.view.height,
       this.following ? this.camera.y + this.camera.height : 0,
     )
@@ -244,9 +250,19 @@ export class Engine {
     })
   }
 
+  /** Mark the lesson as over, below the last diagram. */
+  sign(): void {
+    const diagram = this.bounds.at(-1)
+    if (!diagram) return
+    this.seal = new Seal(diagram, this.pen, SIGN_APPROACH)
+    this.focus = this.seal.rect
+    this.aim()
+  }
+
   /** Put the rest of a step on the board at once, and give up the room kept for later ones. */
   finish(rest: PreparedAction[]): void {
     this.resume()
+    this.seal = null
     for (const job of this.queue) [job.approached, job.elapsed] = [job.approach, job.duration]
     for (const action of rest) void this.perform(action, 0)
     this.work(0)
@@ -321,6 +337,7 @@ export class Engine {
     this.penColour = PEN_COLOUR
     this.bounds = []
     this.focus = null
+    this.seal = null
     this.following = true
     this.view = START
     this.aim()
@@ -336,7 +353,7 @@ export class Engine {
     }
     this.moveCamera(dt)
 
-    const working = this.paused ? this.finishStroke(dt) : this.work(dt)
+    const working = this.paused ? this.finishStroke(dt) : this.work(dt) || this.signing(dt)
     if (working) this.idle = 0
     else this.rest(dt)
   }
@@ -356,7 +373,22 @@ export class Engine {
   private rest(dt: number): void {
     if (this.idle < REST_AFTER) this.leftFrom = this.pen
     this.idle += dt
-    if (this.idle >= REST_AFTER) this.glide(restIn(this.camera), (this.idle - REST_AFTER) / GO_TO_REST)
+    if (this.idle < REST_AFTER) return
+    this.glide(restIn(this.camera), (this.idle - REST_AFTER) / GO_TO_REST)
+    this.turnBack(dt / GO_TO_REST)
+  }
+
+  private turnBack(by: number): void {
+    this.penTurn = Math.max(0, this.penTurn - by)
+  }
+
+  /** True if the pen was marking the lesson as over. */
+  private signing(dt: number): boolean {
+    if (!this.seal?.advance(dt)) return false
+    this.pen = this.seal.pen
+    this.penTurn = this.seal.turn
+    this.penColour = this.seal.colour
+    return true
   }
 
   private glide(to: Point, progress: number): void {
@@ -372,6 +404,7 @@ export class Engine {
       const job = this.queue[0]
       if (job.action.type === 'draw') {
         penUsed = true
+        this.turnBack(dt / APPROACH)
         this.penColour = colourOf(job.action.element)
       }
       if (job.approached < job.approach) {
@@ -502,7 +535,8 @@ export class Engine {
     const height = width * this.aspect
     const x = content.x - MARGIN - (width - wanted) / 2
 
-    const diagram = this.bounds.at(-1)
+    const last = this.bounds.at(-1)
+    const diagram = last && this.seal ? union([last, this.seal.rect]) : last
     let { y } = this.view
     if (diagram && this.focus) {
       const whole = inflate(diagram, MARGIN)
