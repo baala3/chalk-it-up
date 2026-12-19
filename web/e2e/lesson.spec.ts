@@ -224,6 +224,10 @@ test('answers a question about part of the drawing, below it on the same board',
   await expect(working).toBeHidden()
   agent.send({ type: 'asked', listening: true })
   await expect(working).toBeVisible()
+  // The answer has begun to arrive, but not its voice
+  agent.send({ type: 'lesson', run: 'early', question: 'Client: Why?', start: 2, follows: true })
+  await expect(page.locator('.caption')).not.toContainText('Your agent is working on the answer.')
+  await expect(working).toHaveText('Thinking about your question')
   agent.teach(ANSWER, 'Client: Why?', { start: 2, follows: true })
   await expect(page.locator('.caption')).toContainText('Let us look inside it.')
   await expect(working).toBeHidden()
@@ -271,6 +275,34 @@ test('a lesson from the agent waits for one click, and the next one does not', a
   agent.teach(TWO_DIAGRAMS, 'Another question')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Another question')
   await expect(page.locator('.caption')).toContainText('Here is another way')
+})
+
+test('the caption goes from one sentence straight to the next', async ({ page }) => {
+  const agent = await serve(page)
+  const sentences = ['This comes first.', 'This comes second.', 'And this is the next step.']
+  // What is on screen in each frame: the sentence, and whether any word not said yet looks as if it was
+  await page.evaluate(() => {
+    const seen: { text: string; early: boolean }[] = []
+    Object.assign(window, { seen })
+    requestAnimationFrame(function look() {
+      const words = [...document.querySelectorAll('.caption span')]
+      const text = words.map((word) => word.textContent).join('').trim()
+      const early = words.some((word) => !word.className && getComputedStyle(word).color !== 'rgb(100, 116, 139)')
+      const last = seen.at(-1)
+      if (text && (text !== last?.text || early !== last.early)) seen.push({ text, early })
+      requestAnimationFrame(look)
+    })
+  })
+  agent.teach([
+    { say: sentences.slice(0, 2).join(' '), draw: [{ op: 'box', id: 'a', label: 'A' }] },
+    { say: sentences[2], draw: [{ op: 'box', id: 'b', label: 'B' }] },
+  ])
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
+  await expect(page.locator('.caption')).toContainText(sentences[2])
+  await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible({ timeout: 20_000 })
+  expect(await page.evaluate(() => (window as unknown as { seen: object[] }).seen)).toEqual(
+    sentences.map((text) => ({ text, early: false })),
+  )
 })
 
 test('says what is going on', async ({ page }) => {
