@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { AskAbout } from './AskAbout'
-import { BoardView } from './board/BoardView'
+import { BoardView, PenAloft } from './board/BoardView'
 import { Engine, type Target } from './board/engine'
 import { boardPdf } from './board/pdf'
 import { Icon, IconButton, Status } from './Icon'
 import { Lesson } from './lesson'
 import { ProgressBar } from './ProgressBar'
+import { shorten } from './shorten'
 import { type MenuItem, Tutor } from './tutor'
 import { SpeakerVoice } from './voice'
 import { Working } from './Working'
 
 /** A tab left in the background should not jump ahead when it comes back. */
 const LONGEST_FRAME = 0.1
+
+/** Characters of a lesson's name in the menu, which opens as wide as its longest one. */
+const LONGEST_NAME = 28
 
 /** The server turns away anything longer. */
 const MAX_QUESTION = 500
@@ -35,8 +39,8 @@ function LessonList({ name, lessons }: { name: string; lessons: MenuItem[] }) {
   return (
     <optgroup label={name}>
       {lessons.map(({ id, question }) => (
-        <option key={id} value={id}>
-          {question}
+        <option key={id} value={id} title={question}>
+          {shorten(question, LONGEST_NAME)}
         </option>
       ))}
     </optgroup>
@@ -54,16 +58,23 @@ export default function App() {
   const [asking, setAsking] = useState<{ target: Target; paused: boolean } | null>(null)
   const last = useRef<number | null>(null)
 
+  // The board has just been measured: draw it to fit before anything is shown
+  // oxlint-disable-next-line react/set-state-in-effect
+  useLayoutEffect(() => setFrame(1), [])
+
   useEffect(() => {
+    const stillness = matchMedia('(prefers-reduced-motion: reduce)')
     let request = requestAnimationFrame(function step(now) {
       const dt = last.current === null ? 0 : (now - last.current) / 1000
       last.current = now
+      engine.calm = stillness.matches
+      engine.waiting = lesson.state === 'thinking' && tutor.heard
       lesson.tick(Math.min(dt, LONGEST_FRAME))
       setFrame((n) => n + 1)
       request = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(request)
-  }, [lesson])
+  }, [engine, lesson, tutor])
 
   useEffect(() => {
     tutor.connect()
@@ -76,7 +87,7 @@ export default function App() {
   const resting = state === 'idle' || state === 'thinking'
   const notice = !tutor.connected && !tutor.notice
     ? 'The board has lost its connection. Ask your agent for a lesson to start it again.'
-    : tutor.notice || (state === 'idle' && drawn ? hint : '')
+    : tutor.notice || (state === 'idle' && drawn ? `${lesson.finished ? "That's all! " : ''}${hint}` : '')
 
   const pick = (target: Target) => {
     // One question at a time
@@ -187,9 +198,10 @@ export default function App() {
             <code>/chalk-it-up How does login work in this project?</code>
           </div>
         )}
-        {state === 'thinking' && tutor.heard && (
-          <Working>{tutor.answering ? 'Thinking about your question' : 'Getting your lesson ready'}</Working>
+        {engine.bubble > 0 && (
+          <Working engine={engine}>{tutor.answering ? 'Thinking about your question' : 'Getting your lesson ready'}</Working>
         )}
+        <PenAloft engine={engine} />
         {state === 'paused' && drawn && !asking && <p className="hint">{hint}</p>}
         {!engine.following && state !== 'idle' && !asking && (
           <button className="follow" onClick={() => engine.follow()}>

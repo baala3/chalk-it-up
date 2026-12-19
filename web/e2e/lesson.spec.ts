@@ -7,6 +7,8 @@ const ink = (page: Page) =>
     [...board.querySelectorAll('g:not(.pen) > path')].map((path) => path.getAttribute('d')).join(),
   )
 
+const seal = (page: Page) => page.locator('.seal path')
+
 const STEPS = [
   { say: 'Every request starts at the client.', draw: [{ op: 'box', id: 'client', label: 'Client', cue: 'client' }] },
   {
@@ -110,6 +112,29 @@ test('teaches a lesson to the end and leaves the diagram up', async ({ page }) =
   await expect(page.locator('.caption')).toContainText('It talks', { timeout: 15_000 })
   await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible({ timeout: 20_000 })
   expect((await ink(page)).length).toBeGreaterThan(1000)
+  await expect(page.locator('.caption')).toContainText("That's all! Click any part")
+  // The outline, the colour and the tick
+  await expect(seal(page)).toHaveCount(3)
+
+  await page.getByRole('button', { name: 'Restart' }).click()
+  await expect(page.locator('.caption')).toContainText('Every request')
+  await expect(seal(page)).toHaveCount(0)
+})
+
+test('a lesson that is cut off does not look finished', async ({ page }) => {
+  const agent = await serve(page)
+  await pick(page)
+  agent.send({ type: 'lesson', run: 'cut', question: 'Cut off', start: 0, follows: false })
+  for (const step of STEPS) agent.send({ type: 'step', run: 'cut', step })
+  const words = [{ word: 'Every', start: 0 }, { word: 'client.', start: 0.2 }]
+  agent.send({ type: 'speech', run: 'cut', step: 0, words, sampleRate: 24000, audio: Buffer.alloc(19200).toString('base64') })
+  agent.send({ type: 'written', run: 'cut' })
+  await expect.poll(() => ink(page)).not.toBe('')
+  agent.send({ type: 'error', run: 'cut', message: 'The voice does not work.' })
+  await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.caption')).toContainText('The voice does not work.')
+  await page.waitForTimeout(1500)
+  await expect(seal(page)).toHaveCount(0)
 })
 
 test('an interruption holds the board still until the tutor carries on', async ({ page }) => {
@@ -224,6 +249,9 @@ test('answers a question about part of the drawing, below it on the same board',
   await expect(working).toBeHidden()
   agent.send({ type: 'asked', listening: true })
   await expect(working).toBeVisible()
+  // The pen leaves the board for the bubble: it is the same one, not a second
+  await expect(page.locator('.aloft .pen')).toBeVisible()
+  await expect(page.locator('.pen')).toHaveCount(1)
   // The answer has begun to arrive, but not its voice
   agent.send({ type: 'lesson', run: 'early', question: 'Client: Why?', start: 2, follows: true })
   await expect(page.locator('.caption')).not.toContainText('Your agent is working on the answer.')
@@ -231,6 +259,7 @@ test('answers a question about part of the drawing, below it on the same board',
   agent.teach(ANSWER, 'Client: Why?', { start: 2, follows: true })
   await expect(page.locator('.caption')).toContainText('Let us look inside it.')
   await expect(working).toBeHidden()
+  await expect(page.locator('.board .pen')).toBeVisible()
   expect(explained).toMatchObject([{ about: 'Client', question: 'Why?', steps: STEPS, unheard: [] }])
   await expect(page.locator('.divider')).toHaveCount(1)
   await expect(page.getByRole('slider', { name: 'Progress' })).toHaveAttribute('aria-valuetext', 'Part 3 of 3')
@@ -238,6 +267,14 @@ test('answers a question about part of the drawing, below it on the same board',
   await expect(client).toBeAttached()
   await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Ask about Part' })).toBeVisible()
+  await expect(seal(page)).toHaveCount(3)
+
+  // It is no longer the end once there is another question
+  await client.click()
+  await page.keyboard.type('And then?')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.caption')).toContainText('Your agent is working on the answer.')
+  await expect(seal(page)).toHaveCount(0)
 })
 
 test('a saved answer starts at the answer, with what it builds on above it', async ({ page }) => {

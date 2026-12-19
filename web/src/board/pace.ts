@@ -32,13 +32,13 @@ export class Motion {
   constructor(parts: Part[]) {
     let [time, inked] = [0, 0]
     let at: Point | null = null
-    for (const { x, y, strokes, written } of parts) {
+    for (const { x, y, strokes, written, speed = written ? WRITING : DRAWING } of parts) {
       for (const stroke of strokes) {
         const [start, end] = [stroke.points[0], stroke.points.at(-1)!]
         const touch: Point = [x + start[0], y + start[1]]
         const from: Point = at ?? touch
         const lands = time + Math.hypot(touch[0] - from[0], touch[1] - from[1]) / LIFTED
-        const ends = lands + stroke.length / (written ? WRITING : DRAWING)
+        const ends = lands + stroke.length / speed
         this.legs.push({ stroke, origin: [x, y], from, leaves: time, lands, ends, inked })
         at = [x + end[0], y + end[1]]
         time = ends

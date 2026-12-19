@@ -228,6 +228,113 @@ describe('engine', () => {
     expect(inView()).toBe(true)
   })
 
+  test('marks a finished lesson in view below the drawing, and rubs out the tick with the other end of the pen', async () => {
+    const { engine, actions } = await drawing(
+      ...['a', 'b', 'c', 'd', 'e'].flatMap((id, i): Action[] => [box(id), ...(i ? [{ op: 'arrow' as const, from: 'a', to: id }] : [])]),
+    )
+    engine.resize(1200, 500)
+    for (const action of actions) void engine.perform(action, 0)
+    engine.tick(1)
+    const diagrams = JSON.stringify(engine.diagrams)
+    engine.sign()
+    let furthest = 0
+    let last = engine.pen
+    let [coloured, rubbed] = [false, false]
+    for (let i = 0; i < 60 * 7; i++) {
+      engine.tick(1 / 60)
+      furthest = Math.max(furthest, Math.hypot(engine.pen[0] - last[0], engine.pen[1] - last[1]))
+      last = engine.pen
+      const [disc, tick] = engine.seal!.drawings
+      if (disc.inked > 0 && disc.inked < disc.total) {
+        coloured = true
+        expect(engine.penTurn).toBe(0)
+      }
+      if (tick.inked > 0 && tick.inked < tick.total) {
+        rubbed = true
+        expect(disc.inked).toBe(disc.total)
+        expect(engine.penTurn).toBe(1)
+      }
+    }
+    expect([coloured, rubbed]).toEqual([true, true])
+    expect(furthest).toBeLessThan(60)
+    expect(engine.seal!.drawings.every(({ inked, total }) => inked === total)).toBe(true)
+    expect(engine.penTurn).toBe(0)
+
+    const { rect } = engine.seal!
+    const [{ bounds }] = engine.diagrams
+    expect(rect.y).toBeGreaterThan(bounds.y + bounds.height)
+    expect(rect.y + rect.height).toBeLessThan(engine.camera.y + engine.camera.height)
+    // It is not part of the diagram, so it is not in the PDF either
+    expect(JSON.stringify(engine.diagrams)).toBe(diagrams)
+
+    engine.finish([])
+    engine.tick(0.5)
+    expect(engine.seal).toBeNull()
+  })
+
+  test('the pen flies to the bubble, round it and back without a jump, even when the view changes', async () => {
+    const { engine, actions } = await drawing(box('a'), box('b'), { op: 'arrow', from: 'a', to: 'b' })
+    engine.resize(1200, 500)
+    const inWindow = () => [(engine.pen[0] - engine.camera.x) * engine.scale, (engine.pen[1] - engine.camera.y) * engine.scale]
+    let last = inWindow()
+    let [furthest, resized, size] = [0, 0, engine.penSize]
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        engine.tick(1 / 60)
+        const now = inWindow()
+        furthest = Math.max(furthest, Math.hypot(now[0] - last[0], now[1] - last[1]))
+        resized = Math.max(resized, Math.abs(engine.penSize - size))
+        ;[last, size] = [now, engine.penSize]
+      }
+    }
+    run(3)
+    const rest = inWindow()
+    engine.waiting = true
+    run(0.3)
+    expect(engine.bubble).toBe(0)
+    expect(inWindow()).toEqual(rest)
+    run(2)
+    expect([engine.bubble, engine.aloft]).toEqual([1, 1])
+    expect(engine.round).toBeGreaterThan(0)
+    expect(last[1]).toBeLessThan(80)
+
+    // Cleared in the middle of it, and then not waiting any more
+    engine.clear()
+    run(0.2)
+    engine.waiting = false
+    run(3)
+    expect([engine.bubble, engine.aloft]).toEqual([0, 0])
+    expect(Math.hypot(last[0] - rest[0], last[1] - rest[1])).toBeLessThan(1)
+
+    // Called away in the middle of the flight, straight to work
+    engine.waiting = true
+    run(0.7)
+    engine.waiting = false
+    const again = await engine.prepare(step(box('a')))
+    for (const action of again.actions) void engine.perform(action, 1, engine.reach)
+    run(3)
+    expect(engine.aloft).toBe(0)
+    expect(actions).toHaveLength(3)
+    expect(furthest).toBeLessThan(45)
+    expect(resized).toBeLessThan(0.05)
+  })
+
+  test('the pen stays where it is for those who want no movement', () => {
+    const engine = new Engine()
+    const { pen } = engine
+    engine.calm = engine.waiting = true
+    for (let i = 0; i < 120; i++) engine.tick(1 / 60)
+    expect(engine.bubble).toBe(1)
+    expect(engine.aloft).toBe(0)
+    expect(engine.pen).toEqual(pen)
+  })
+
+  test('an empty board is not marked', () => {
+    const engine = new Engine()
+    engine.sign()
+    expect(engine.seal).toBeNull()
+  })
+
   test('clearing the board drops queued work', async () => {
     const { engine, actions } = await drawing(box('a'), box('b'))
     const work = actions.map((a) => engine.perform(a, 1))
