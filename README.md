@@ -2,7 +2,9 @@
 
 A skill that lets your coding agent explain things out loud while drawing them on a whiteboard in your browser.
 
-![A finished lesson on the board](https://raw.githubusercontent.com/baala3/chalk-it-up/main/docs/board.png)
+[![Watch the 90-second video: a lesson about Kafka, stopped to ask what happens when a broker crashes](https://raw.githubusercontent.com/baala3/chalk-it-up/main/docs/video.png)](https://youtu.be/2PsOVzCRlbw)
+
+[Watch the video](https://youtu.be/2PsOVzCRlbw) (90 seconds, with sound)
 
 Ask it about any technical idea, or about your own code:
 
