@@ -18,6 +18,9 @@ const LONGEST_FRAME = 0.1
 /** Characters of a lesson's name in the menu, which opens as wide as its longest one. */
 const LONGEST_NAME = 28
 
+/** How many times faster a lesson can go. */
+const SPEEDS = [1, 1.25, 1.5, 2, 3, 5]
+
 /** The server turns away anything longer. */
 const MAX_QUESTION = 500
 
@@ -51,6 +54,8 @@ export default function App() {
   const [{ engine, lesson, tutor }] = useState(() => {
     const engine = new Engine()
     const lesson = new Lesson(engine, new SpeakerVoice())
+    const speed = Number(localStorage.getItem('speed'))
+    if (SPEEDS.includes(speed)) lesson.setSpeed(speed)
     return { engine, lesson, tutor: new Tutor(lesson) }
   })
   const [frame, setFrame] = useState(0)
@@ -146,6 +151,22 @@ export default function App() {
               lesson.restart()
             }}
           />
+          <select
+            className="speed"
+            aria-label="Speed"
+            title="Speed"
+            value={lesson.speed}
+            onChange={(event) => {
+              lesson.setSpeed(Number(event.target.value))
+              localStorage.setItem('speed', event.target.value)
+            }}
+          >
+            {SPEEDS.map((speed) => (
+              <option key={speed} value={speed}>
+                {speed}x
+              </option>
+            ))}
+          </select>
           <IconButton
             icon="clear"
             name="Clear board"

@@ -67,6 +67,15 @@ export class Lesson {
     return this.saying ? 'teaching' : 'thinking'
   }
 
+  /** How many times faster than usual it is taught. */
+  get speed(): number {
+    return this.voice.speed
+  }
+
+  setSpeed(speed: number): void {
+    this.voice.speed = speed
+  }
+
   /** The sentence being spoken, word by word, and how much of it has been said. */
   get caption(): { word: string; said: boolean }[] {
     // Also right for a step that is over, whose last words stay up until the next one is laid out
@@ -219,7 +228,8 @@ export class Lesson {
   }
 
   tick(dt: number): void {
-    this.engine.tick(dt)
+    // Only the teaching is faster, not what the board does by itself
+    this.engine.tick(this.state === 'teaching' ? dt * this.speed : dt)
     if (!this.running || this.held || this.paused) return
     if (!this.current) {
       if (!this.preparing) void this.next()

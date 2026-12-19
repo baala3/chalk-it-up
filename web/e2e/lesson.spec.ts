@@ -121,6 +121,23 @@ test('teaches a lesson to the end and leaves the diagram up', async ({ page }) =
   await expect(seal(page)).toHaveCount(0)
 })
 
+test('teaches faster, also from the middle of a sentence, and remembers the speed', async ({ page }) => {
+  const agent = await serve(page)
+  await page.getByRole('heading', { level: 1 }).click()
+  const say = Array.from({ length: 100 }, (_, i) => `word${i}`).join(' ')
+  agent.teach([{ ...STEPS[0], say }])
+  const speed = page.getByRole('combobox', { name: 'Speed' })
+  await expect(speed).toHaveValue('1')
+  await expect.poll(() => page.locator('.caption .said').count()).toBeGreaterThan(2)
+  // 20 seconds of speech
+  await speed.selectOption('5x')
+  await expect(page.locator('.caption')).toContainText("That's all!", { timeout: 8000 })
+  expect(await ink(page)).not.toBe('')
+
+  await page.reload()
+  await expect(speed).toHaveValue('5')
+})
+
 test('a lesson that is cut off does not look finished', async ({ page }) => {
   const agent = await serve(page)
   await pick(page)
