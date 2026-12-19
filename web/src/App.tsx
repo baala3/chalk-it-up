@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { AskAbout } from './AskAbout'
-import { BoardView } from './board/BoardView'
+import { BoardView, PenAloft } from './board/BoardView'
 import { Engine, type Target } from './board/engine'
 import { boardPdf } from './board/pdf'
 import { Icon, IconButton, Status } from './Icon'
@@ -54,16 +54,23 @@ export default function App() {
   const [asking, setAsking] = useState<{ target: Target; paused: boolean } | null>(null)
   const last = useRef<number | null>(null)
 
+  // The board has just been measured: draw it to fit before anything is shown
+  // oxlint-disable-next-line react/set-state-in-effect
+  useLayoutEffect(() => setFrame(1), [])
+
   useEffect(() => {
+    const stillness = matchMedia('(prefers-reduced-motion: reduce)')
     let request = requestAnimationFrame(function step(now) {
       const dt = last.current === null ? 0 : (now - last.current) / 1000
       last.current = now
+      engine.calm = stillness.matches
+      engine.waiting = lesson.state === 'thinking' && tutor.heard
       lesson.tick(Math.min(dt, LONGEST_FRAME))
       setFrame((n) => n + 1)
       request = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(request)
-  }, [lesson])
+  }, [engine, lesson, tutor])
 
   useEffect(() => {
     tutor.connect()
@@ -187,9 +194,10 @@ export default function App() {
             <code>/chalk-it-up How does login work in this project?</code>
           </div>
         )}
-        {state === 'thinking' && tutor.heard && (
-          <Working>{tutor.answering ? 'Thinking about your question' : 'Getting your lesson ready'}</Working>
+        {engine.bubble > 0 && (
+          <Working engine={engine}>{tutor.answering ? 'Thinking about your question' : 'Getting your lesson ready'}</Working>
         )}
+        <PenAloft engine={engine} />
         {state === 'paused' && drawn && !asking && <p className="hint">{hint}</p>}
         {!engine.following && state !== 'idle' && !asking && (
           <button className="follow" onClick={() => engine.follow()}>

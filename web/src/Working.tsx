@@ -1,21 +1,27 @@
-import { Pencil } from './Pencil'
+import { BUBBLE, OUTLINE, trailAt } from './board/bubble'
+import type { Engine } from './board/engine'
 
-/** Round the bubble, just outside it, clockwise from the middle of its top. */
-const ROUND = 'M142 -5 H261 A28 28 0 0 1 261 51 H23 A28 28 0 0 1 23 -5 Z'
-
-/** Says that something is on its way, with the pencil going round it. The caption tells screen readers. */
-export function Working({ children }: { children: string }) {
+/** Says that something is on its way, with the pen going round it. The caption tells screen readers. */
+export function Working({ engine, children }: { engine: Engine; children: string }) {
+  const { length, start } = trailAt(engine.round)
   return (
-    <div className="working" aria-hidden="true">
+    <div
+      className="working"
+      aria-hidden="true"
+      style={{ ...BUBBLE, left: (engine.pixels - BUBBLE.width) / 2, opacity: engine.bubble }}
+    >
       {children}
-      <svg viewBox="0 0 284 46">
-        {/* A length of 100, whatever it really is, so the ink keeps up with the pencil */}
-        <path className="trail" d={ROUND} pathLength={100} />
-        <g className="circling" style={{ offsetPath: `path('${ROUND}')` }}>
-          <g transform="rotate(38) scale(0.5)">
-            <Pencil colour="#1d64c8" />
-          </g>
-        </g>
+      <svg viewBox={`0 0 ${BUBBLE.width} ${BUBBLE.height}`}>
+        {/* A length of 1, whatever it really is, so the ink keeps up with the pen */}
+        {length > 0 && (
+          <path
+            className="trail"
+            d={OUTLINE}
+            pathLength={1}
+            strokeDasharray={`${length} ${1 - length}`}
+            strokeDashoffset={-start}
+          />
+        )}
       </svg>
     </div>
   )

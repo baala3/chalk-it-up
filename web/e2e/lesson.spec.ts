@@ -249,6 +249,9 @@ test('answers a question about part of the drawing, below it on the same board',
   await expect(working).toBeHidden()
   agent.send({ type: 'asked', listening: true })
   await expect(working).toBeVisible()
+  // The pen leaves the board for the bubble: it is the same one, not a second
+  await expect(page.locator('.aloft .pen')).toBeVisible()
+  await expect(page.locator('.pen')).toHaveCount(1)
   // The answer has begun to arrive, but not its voice
   agent.send({ type: 'lesson', run: 'early', question: 'Client: Why?', start: 2, follows: true })
   await expect(page.locator('.caption')).not.toContainText('Your agent is working on the answer.')
@@ -256,6 +259,7 @@ test('answers a question about part of the drawing, below it on the same board',
   agent.teach(ANSWER, 'Client: Why?', { start: 2, follows: true })
   await expect(page.locator('.caption')).toContainText('Let us look inside it.')
   await expect(working).toBeHidden()
+  await expect(page.locator('.board .pen')).toBeVisible()
   expect(explained).toMatchObject([{ about: 'Client', question: 'Why?', steps: STEPS, unheard: [] }])
   await expect(page.locator('.divider')).toHaveCount(1)
   await expect(page.getByRole('slider', { name: 'Progress' })).toHaveAttribute('aria-valuetext', 'Part 3 of 3')

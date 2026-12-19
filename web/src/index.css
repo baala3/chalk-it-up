@@ -107,27 +107,29 @@ main {
 
 .working {
   position: absolute;
-  top: 1.5rem;
-  left: 50%;
   display: grid;
   place-items: center;
-  width: 17.75rem;
-  aspect-ratio: 284 / 46;
-  translate: -50%;
   border-radius: 1.5rem;
   background: #dbe8fc;
   color: #1d4f9e;
   font-weight: 500;
   white-space: nowrap;
   pointer-events: none;
-  /* A short wait needs no notice */
-  animation: appear 0.25s 0.4s backwards;
 }
 
-.working svg {
+.working svg,
+.aloft {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: visible;
+  pointer-events: none;
+}
+
+/* The end of the pen may show above the board, but not below it */
+.aloft {
+  clip-path: inset(-3rem 0 0);
 }
 
 .trail {
@@ -135,48 +137,16 @@ main {
   stroke: #1d64c8;
   stroke-width: 3;
   stroke-linecap: round;
-  stroke-dasharray: 40 60;
-  animation: trail 2.8s infinite linear;
 }
 
-.circling {
-  offset-rotate: 0deg;
-  animation: circle 2.8s infinite linear;
-}
-
-/* There is only one pencil, and it is busy */
-.pen {
-  transition: opacity 0.25s;
-}
-
-.stage:has(.working) .pen {
-  opacity: 0;
-  transition-delay: 0.4s;
+/* What comes up over the board */
+:is(.hint, .follow, .ask-about, .welcome) {
+  animation: appear 0.2s;
 }
 
 @keyframes appear {
   from {
     opacity: 0;
-  }
-}
-
-@keyframes trail {
-  from {
-    stroke-dashoffset: 40;
-  }
-
-  to {
-    stroke-dashoffset: -60;
-  }
-}
-
-@keyframes circle {
-  from {
-    offset-distance: 0%;
-  }
-
-  to {
-    offset-distance: 100%;
   }
 }
 
@@ -243,17 +213,8 @@ main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.dots, .bars) i,
-  .trail {
+  :is(.dots, .bars) i {
     animation: none;
-  }
-
-  .trail {
-    stroke-dasharray: none;
-  }
-
-  .circling {
-    display: none;
   }
 }
 

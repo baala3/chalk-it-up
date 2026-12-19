@@ -46,7 +46,8 @@ export class Lesson {
   private bare = false
   /** How many steps have been taught, with the one under way. */
   private taught = 0
-  private current: { step: PreparedStep; slots: Slot[]; length: number } | null = null
+  /** `reach` is how many seconds before its slot the pen sets off. */
+  private current: { step: PreparedStep; slots: Slot[]; length: number; reach: number } | null = null
   private finishedAt: number | null = null
   private preparing = false
   private run = 0
@@ -227,9 +228,10 @@ export class Lesson {
 
     const now = this.voice.position
     const { step, slots, length } = this.current
-    while (slots.length > 0 && slots[0].start - APPROACH <= now) {
+    while (slots.length > 0 && slots[0].start - this.current.reach <= now) {
       const { index, duration } = slots.shift()!
-      void this.engine.perform(step.actions[index], duration, APPROACH)
+      void this.engine.perform(step.actions[index], duration, this.current.reach)
+      this.current.reach = APPROACH
     }
     if (slots.length > 0 || this.engine.busy || now < length) return
     this.finishedAt ??= now
@@ -258,7 +260,7 @@ export class Lesson {
     const { slots, holds } = schedule(timings(prepared, speech.words, this.engine), speech.words)
     const samples = withHolds(speech, holds)
     this.taught++
-    this.current = { step: prepared, slots, length: samples.length / speech.sampleRate }
+    this.current = { step: prepared, slots, length: samples.length / speech.sampleRate, reach: this.engine.reach }
     this.finishedAt = null
     this.saying = step.say
     this.words = speech.words.map(({ word, start }) => ({
@@ -266,7 +268,7 @@ export class Lesson {
       start: holds.reduce((time, { at, seconds }) => (at <= start ? time + seconds : time), start),
     }))
     // Let the board finish making room, and the pen arrive, before the first cue
-    const ready = Math.max(APPROACH, this.engine.settling)
+    const ready = Math.max(this.current.reach, this.engine.settling)
     const lead = slots.length > 0 ? Math.max(0, ready - slots[0].start) : 0
     this.voice.play(samples, speech.sampleRate, lead)
     // The student may have interrupted while the step was being laid out

@@ -1,4 +1,4 @@
-import { type CSSProperties, memo, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
+import { type CSSProperties, memo, type ReactNode, useLayoutEffect, useRef } from 'react'
 
 import { Pencil } from '../Pencil'
 import type { Drawing, Engine, Target } from './engine'
@@ -39,10 +39,13 @@ export function BoardView({ engine, label, picked, onPick, children }: Props) {
   const zoom = useRef(0)
   const { camera, sheet } = engine
 
-  useEffect(() => {
+  // Before anything is shown, so that the first picture already fits the window
+  useLayoutEffect(() => {
     const { current } = board
     if (!current) return
-    const observer = new ResizeObserver(() => engine.resize(current.clientWidth, current.clientHeight))
+    const fit = () => engine.resize(current.clientWidth, current.clientHeight)
+    fit()
+    const observer = new ResizeObserver(fit)
     observer.observe(current)
     return () => observer.disconnect()
   }, [engine])
@@ -108,7 +111,7 @@ export function BoardView({ engine, label, picked, onPick, children }: Props) {
         <g className="seal" aria-hidden="true">
           {engine.seal?.drawings.map((drawing) => <DrawingView key={drawing.uid} drawing={drawing} />)}
         </g>
-        <Pen x={engine.pen[0]} y={engine.pen[1]} turn={ease(engine.penTurn)} colour={engine.penColour} />
+        {engine.aloft === 0 && <Pen engine={engine} x={engine.pen[0]} y={engine.pen[1]} size={1} />}
       </svg>
       {picked && children(beside(picked, engine))}
       </div>
@@ -150,17 +153,28 @@ const Strokes = memo(function Strokes({ strokes, inked }: { strokes: Part['strok
 const LEAN = 38
 const HALF = 46
 
+/** The pen while it is at the bubble or on its way: over the bubble, and not part of what scrolls. */
+export function PenAloft({ engine }: { engine: Engine }) {
+  if (engine.aloft === 0) return null
+  const { camera, scale, pen } = engine
+  return (
+    <svg className="aloft" aria-hidden="true">
+      <Pen engine={engine} x={(pen[0] - camera.x) * scale} y={(pen[1] - camera.y) * scale} size={engine.penSize} />
+    </svg>
+  )
+}
+
 /** One end is at `x`, `y`: the tip, or the other one once the pen is turned over about its middle. */
-function Pen({ x, y, turn, colour }: { x: number; y: number; turn: number; colour: string }) {
+function Pen({ engine, x, y, size }: { engine: Engine; x: number; y: number; size: number }) {
   const lean = (LEAN * Math.PI) / 180
-  const middle = `${x + HALF * Math.sin(lean)} ${y - HALF * Math.cos(lean)}`
+  const middle = `${x + size * HALF * Math.sin(lean)} ${y - size * HALF * Math.cos(lean)}`
   return (
     <g
       className="pen"
-      transform={`translate(${middle}) rotate(${LEAN + 180 * turn}) translate(0 ${HALF})`}
+      transform={`translate(${middle}) scale(${size}) rotate(${LEAN + 180 * ease(engine.penTurn)}) translate(0 ${HALF})`}
       aria-hidden="true"
     >
-      <Pencil colour={colour} />
+      <Pencil colour={engine.penColour} />
     </g>
   )
 }

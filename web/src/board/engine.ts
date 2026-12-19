@@ -1,5 +1,6 @@
 /** Runs the pen: owns what is visible and moves it forward each frame. */
 
+import { BUBBLE, onOutline, PEN_SIZE, shareRound } from './bubble'
 import { ease, inflate, lerp, lerpRect, type Point, type Rect, resample, union } from './geometry'
 import { boundsOf, layOut, type Layout, type Placed, shift } from './layout'
 import { BoardModel, type BoardElement, type PreparedAction, type PreparedStep } from './model'
@@ -35,6 +36,14 @@ const SECTION_GAP = 100
 const DIVIDED_GAP = 170
 /** Room on the right of the diagram for the pen at rest. */
 const PEN_ROOM = 60
+/** A wait shorter than this needs no notice. */
+const SHORT_WAIT = 0.4
+/** Seconds for the pen to get to the bubble. */
+const FLY = 0.65
+/** Seconds for the bubble, or the mark under a lesson, to come or go. */
+const APPEAR = 0.25
+/** The colour of the bubble's outline. */
+const WAITING_COLOUR = '#1d64c8'
 /** Seconds for the pen to get to where it marks the lesson as over. */
 const SIGN_APPROACH = 0.6
 const PEN_COLOUR = '#1e2a4a'
@@ -71,6 +80,9 @@ interface Job {
 
 const START: Rect = { x: -MARGIN, y: -MARGIN, ...SMALLEST_VIEW }
 
+/** On the way to 1 or back to 0. */
+const towards = (value: number, up: boolean, by: number) => Math.min(1, Math.max(0, value + (up ? by : -by)))
+
 const restIn = ({ x, y, width, height }: Rect): Point => [x + width - REST.x, y + height - REST.y]
 
 function between(a: Placed, b: Placed, t: number): Placed {
@@ -101,6 +113,18 @@ export class Engine {
   penTurn = 0
   /** The mark under a lesson that is over. Not part of any diagram. */
   seal: Seal | null = null
+  /** Whether the student is waiting for something, so that the pen goes round the bubble. */
+  waiting = false
+  /** Whether the student would rather not see things move, so that the pen stays where it is. */
+  calm = false
+  /** How much the bubble shows, from 0 to 1. */
+  bubble = 0
+  /** How many times the pen has been round the bubble. */
+  round = 0
+  /** How much the pen has left the board for the bubble, from 0 to 1. */
+  aloft = 0
+  /** Width of the window's board, in pixels. */
+  pixels = SMALLEST_VIEW.width
 
   private from: Layout = new Map()
   private to: Layout = new Map()
@@ -111,8 +135,6 @@ export class Engine {
   private view: Rect = START
   /** Height of the view for each unit of width. */
   private aspect = SMALLEST_VIEW.height / SMALLEST_VIEW.width
-  /** Width of the window's board, in pixels. */
-  private pixels = SMALLEST_VIEW.width
   /** The space each diagram takes up. */
   private bounds: Rect[] = []
   /** What the current step draws. */
@@ -123,6 +145,12 @@ export class Engine {
   private stopAt: number | null = null
   /** Where the pen last set off from without drawing. */
   private leftFrom: Point = this.pen
+  /** How fast it was going then, and is now, in units a second. */
+  private leftWith: Point = [0, 0]
+  private speed: Point = [0, 0]
+  /** Seconds the student has been waiting. */
+  private waited = 0
+  private sealLeaves = false
   /** Seconds since the pen last had something to do. */
   private idle = Infinity
   private epoch = 0
@@ -255,6 +283,7 @@ export class Engine {
     const diagram = this.bounds.at(-1)
     if (!diagram) return
     this.seal = new Seal(diagram, this.pen, SIGN_APPROACH)
+    this.sealLeaves = false
     this.focus = this.seal.rect
     this.aim()
   }
@@ -262,7 +291,7 @@ export class Engine {
   /** Put the rest of a step on the board at once, and give up the room kept for later ones. */
   finish(rest: PreparedAction[]): void {
     this.resume()
-    this.seal = null
+    this.sealLeaves = true
     for (const job of this.queue) [job.approached, job.elapsed] = [job.approach, job.duration]
     for (const action of rest) void this.perform(action, 0)
     this.work(0)
@@ -279,7 +308,9 @@ export class Engine {
     this.aspect = height / width
     this.pixels = width
     this.aim()
-    if (this.drawings.size === 0) this.camera = this.view
+    if (this.drawings.size === 0) this.cutTo(this.view)
+    // At rest, it stays in its corner
+    if (this.idle >= REST_AFTER + GO_TO_REST) this.pen = restIn(this.camera)
   }
 
   /** The student scrolled the top of the view to `y`. */
@@ -332,8 +363,6 @@ export class Engine {
     this.drawings.clear()
     this.from = this.to = new Map()
     this.moved = 1
-    this.leftFrom = this.pen
-    this.idle = REST_AFTER
     this.penColour = PEN_COLOUR
     this.bounds = []
     this.focus = null
@@ -341,7 +370,9 @@ export class Engine {
     this.following = true
     this.view = START
     this.aim()
-    this.camera = this.view
+    this.cutTo(this.view)
+    this.idle = REST_AFTER
+    this.setOff()
     this.resume()
   }
 
@@ -353,9 +384,14 @@ export class Engine {
     }
     this.moveCamera(dt)
 
+    this.fadeSeal(dt)
+
+    const { pen } = this
     const working = this.paused ? this.finishStroke(dt) : this.work(dt) || this.signing(dt)
-    if (working) this.idle = 0
+    const visiting = this.visit(dt, !working)
+    if (working || visiting) this.idle = 0
     else this.rest(dt)
+    if (dt > 0) this.speed = [(this.pen[0] - pen[0]) / dt, (this.pen[1] - pen[1]) / dt]
   }
 
   private moveCamera(dt: number): void {
@@ -369,12 +405,64 @@ export class Engine {
     this.camera = { x, y, width, height: width * this.aspect }
   }
 
+  /** Fly the pen up to the bubble and round it, for as long as the student waits. True while it is there. */
+  private visit(dt: number, free: boolean): boolean {
+    const before = this.waited
+    this.waited = this.waiting && free ? before + dt : 0
+    const since = this.waited - SHORT_WAIT
+    const shown = since > 0
+    this.bubble = towards(this.bubble, shown, dt / APPEAR)
+    const there = shown && !this.calm
+    this.aloft = towards(this.aloft, there, dt / FLY)
+    if (this.bubble === 0) this.round = 0
+    if (!there) {
+      // Straight back down, as it has nothing to look at here
+      if (before > SHORT_WAIT && free && !this.calm) {
+        this.idle = REST_AFTER
+        this.setOff()
+      }
+      return false
+    }
+    if (before <= SHORT_WAIT) {
+      this.round = 0
+      this.setOff()
+    }
+    this.penColour = WAITING_COLOUR
+    this.turnBack(dt / FLY)
+    if (since >= FLY) this.round = shareRound(since - FLY)
+    const [x, y] = onOutline(this.round)
+    const spot: Point = [
+      this.camera.x + ((this.pixels - BUBBLE.width) / 2 + x) / this.scale,
+      this.camera.y + (BUBBLE.top + y) / this.scale,
+    ]
+    if (since < FLY) this.glide(spot, since / FLY, FLY)
+    else this.pen = spot
+    return true
+  }
+
+  /** The size of the pen, in pixels for each of its own units. */
+  get penSize(): number {
+    return lerp(this.scale, PEN_SIZE, ease(this.aloft))
+  }
+
+  /** Seconds the pen needs to get to its next work. */
+  get reach(): number {
+    return this.aloft > 0 ? FLY : APPROACH
+  }
+
+  private fadeSeal(dt: number): void {
+    if (!this.seal || !this.sealLeaves) return
+    let left = 0
+    for (const drawing of this.seal.drawings) left = drawing.opacity = towards(drawing.opacity, false, dt / APPEAR)
+    if (left === 0) this.seal = null
+  }
+
   /** Leave the pen where it stopped for a moment, then take it aside. */
   private rest(dt: number): void {
-    if (this.idle < REST_AFTER) this.leftFrom = this.pen
+    if (this.idle < REST_AFTER) this.setOff()
     this.idle += dt
     if (this.idle < REST_AFTER) return
-    this.glide(restIn(this.camera), (this.idle - REST_AFTER) / GO_TO_REST)
+    this.glide(restIn(this.camera), (this.idle - REST_AFTER) / GO_TO_REST, GO_TO_REST)
     this.turnBack(dt / GO_TO_REST)
   }
 
@@ -384,16 +472,24 @@ export class Engine {
 
   /** True if the pen was marking the lesson as over. */
   private signing(dt: number): boolean {
-    if (!this.seal?.advance(dt)) return false
+    if (this.sealLeaves || !this.seal?.advance(dt)) return false
     this.pen = this.seal.pen
     this.penTurn = this.seal.turn
     this.penColour = this.seal.colour
     return true
   }
 
-  private glide(to: Point, progress: number): void {
-    const t = ease(Math.min(1, progress))
-    this.pen = [lerp(this.leftFrom[0], to[0], t), lerp(this.leftFrom[1], to[1], t)]
+  private setOff(): void {
+    this.leftFrom = this.pen
+    this.leftWith = this.speed
+  }
+
+  /** Part of the way to a place, in `seconds` altogether. It keeps its speed at first, and so never turns sharply. */
+  private glide(to: Point, progress: number, seconds: number): void {
+    const t = Math.min(1, progress)
+    const carried = t * (1 - t) ** 2 * seconds
+    const at = (axis: 0 | 1) => lerp(this.leftFrom[axis], to[axis], ease(t)) + this.leftWith[axis] * carried
+    this.pen = [at(0), at(1)]
   }
 
   /** True if the pen was drawing, or on its way to draw. */
@@ -408,11 +504,11 @@ export class Engine {
         this.penColour = colourOf(job.action.element)
       }
       if (job.approached < job.approach) {
-        if (job.approached === 0) this.leftFrom = this.pen
+        if (job.approached === 0) this.setOff()
         const spent = Math.min(left, job.approach - job.approached)
         job.approached += spent
         left -= spent
-        if (job.action.type === 'draw') this.approach(job.action.element, job.approached / job.approach)
+        if (job.action.type === 'draw') this.approach(job.action.element, job.approached / job.approach, job.approach)
         if (left <= 0) return penUsed
       }
       const spent = Math.min(left, job.duration - job.elapsed)
@@ -429,9 +525,9 @@ export class Engine {
     return penUsed
   }
 
-  private approach(element: BoardElement, progress: number): void {
+  private approach(element: BoardElement, progress: number, seconds: number): void {
     const { motion, inked } = this.drawingOf(element)
-    this.glide(motion.penAt(motion.timeAt(inked)) ?? this.pen, progress)
+    this.glide(motion.penAt(motion.timeAt(inked)) ?? this.pen, progress, seconds)
   }
 
   private ink(element: BoardElement, progress: number): void {
@@ -524,7 +620,17 @@ export class Engine {
     this.to = to
     this.focus = union(drawn.map((uid) => to.get(uid)!.rect))
     this.aim()
-    if (this.drawings.size === 0) this.camera = this.view
+    if (this.drawings.size === 0) this.cutTo(this.view)
+  }
+
+  /** Show another part of the board at once. The pen keeps its place in the window. */
+  private cutTo(view: Rect): void {
+    const { camera } = this
+    const zoom = view.width / camera.width
+    const moved = ([x, y]: Point): Point => [view.x + (x - camera.x) * zoom, view.y + (y - camera.y) * zoom]
+    this.pen = moved(this.pen)
+    this.leftFrom = moved(this.leftFrom)
+    this.camera = view
   }
 
   /** Choose the view: wide enough for every diagram, and scrolled no further than it must be. */
@@ -536,7 +642,7 @@ export class Engine {
     const x = content.x - MARGIN - (width - wanted) / 2
 
     const last = this.bounds.at(-1)
-    const diagram = last && this.seal ? union([last, this.seal.rect]) : last
+    const diagram = last && this.seal && !this.sealLeaves ? union([last, this.seal.rect]) : last
     let { y } = this.view
     if (diagram && this.focus) {
       const whole = inflate(diagram, MARGIN)
