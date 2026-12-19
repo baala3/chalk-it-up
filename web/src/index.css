@@ -92,8 +92,7 @@ main {
   gap: 0.5rem;
 }
 
-.hint,
-.working {
+.hint {
   position: absolute;
   top: 0.75rem;
   left: 50%;
@@ -107,39 +106,52 @@ main {
 }
 
 .working {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 1.2rem;
+  position: absolute;
+  top: 1.5rem;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 17.75rem;
+  aspect-ratio: 284 / 46;
+  translate: -50%;
   border-radius: 1.5rem;
   background: #dbe8fc;
-  box-shadow: 0 2px 8px rgb(30 42 74 / 0.12);
   color: #1d4f9e;
   font-weight: 500;
   white-space: nowrap;
+  pointer-events: none;
   /* A short wait needs no notice */
   animation: appear 0.25s 0.4s backwards;
 }
 
-.dots {
-  display: flex;
-  gap: 0.3rem;
+.working svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
 }
 
-.dots i {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: currentcolor;
-  animation: pulse 1.2s infinite ease-in-out;
+.trail {
+  fill: none;
+  stroke: #1d64c8;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 40 60;
+  animation: trail 2.8s infinite linear;
 }
 
-.dots i:nth-child(2) {
-  animation-delay: 0.16s;
+.circling {
+  offset-rotate: 0deg;
+  animation: circle 2.8s infinite linear;
 }
 
-.dots i:nth-child(3) {
-  animation-delay: 0.32s;
+/* There is only one pencil, and it is busy */
+.pen {
+  transition: opacity 0.25s;
+}
+
+.stage:has(.working) .pen {
+  opacity: 0;
+  transition-delay: 0.4s;
 }
 
 @keyframes appear {
@@ -148,22 +160,100 @@ main {
   }
 }
 
-@keyframes pulse {
+@keyframes trail {
+  from {
+    stroke-dashoffset: 40;
+  }
+
+  to {
+    stroke-dashoffset: -60;
+  }
+}
+
+@keyframes circle {
+  from {
+    offset-distance: 0%;
+  }
+
+  to {
+    offset-distance: 100%;
+  }
+}
+
+.dots,
+.bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+  animation: dot 1.2s infinite ease-in-out;
+}
+
+.bars i {
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentcolor;
+  animation: bar 0.9s infinite ease-in-out;
+}
+
+.bars i:nth-child(2) {
+  height: 18px;
+}
+
+.bars i:nth-child(3) {
+  height: 13px;
+}
+
+:is(.dots, .bars) i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+:is(.dots, .bars) i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.bars i:nth-child(4) {
+  animation-delay: 0.48s;
+}
+
+@keyframes dot {
   0%,
   70%,
   100% {
-    opacity: 0.3;
+    opacity: 0.35;
   }
 
   35% {
     opacity: 1;
-    translate: 0 -0.2rem;
+    translate: 0 -3px;
+  }
+}
+
+@keyframes bar {
+  50% {
+    scale: 1 0.45;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dots i {
+  :is(.dots, .bars) i,
+  .trail {
     animation: none;
+  }
+
+  .trail {
+    stroke-dasharray: none;
+  }
+
+  .circling {
+    display: none;
   }
 }
 
@@ -342,7 +432,8 @@ input {
 }
 
 select {
-  width: 13rem;
+  width: 18rem;
+  min-width: 0;
   text-overflow: ellipsis;
 }
 
@@ -355,9 +446,51 @@ button {
   cursor: pointer;
 }
 
-/* Its name changes, and the others should not move */
-.interrupt {
-  width: 6.2rem;
+.controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+header :is(button, select) {
+  height: 2.75rem;
+}
+
+.icon-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+}
+
+.icon-button:is(:hover, :focus-visible)::after {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.4rem;
+  background: #1e2a4a;
+  color: #fff;
+  content: attr(data-name);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.solid {
+  fill: currentcolor;
+  stroke: none;
 }
 
 button:hover:not(:disabled) {
@@ -395,12 +528,13 @@ button.primary:hover:not(:disabled) {
 }
 
 .status {
-  width: 6rem;
-  padding: 0.3rem 0;
-  border-radius: 1rem;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
   background: #e2e8f0;
-  font-weight: 600;
-  text-align: center;
 }
 
 .status.teaching {

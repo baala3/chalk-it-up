@@ -4,12 +4,12 @@ import { AskAbout } from './AskAbout'
 import { BoardView } from './board/BoardView'
 import { Engine, type Target } from './board/engine'
 import { boardPdf } from './board/pdf'
+import { IconButton, Status } from './Icon'
 import { Lesson } from './lesson'
 import { ProgressBar } from './ProgressBar'
 import { type MenuItem, Tutor } from './tutor'
 import { SpeakerVoice } from './voice'
-
-const STATUS = { idle: 'Idle', ready: 'Ready', thinking: 'Thinking', teaching: 'Teaching', paused: 'Paused' }
+import { Working } from './Working'
 
 /** A tab left in the background should not jump ahead when it comes back. */
 const LONGEST_FRAME = 0.1
@@ -95,58 +95,60 @@ export default function App() {
   return (
     <main>
       <header>
-        <span className={`status ${state}`}>{STATUS[state]}</span>
+        <Status state={state} />
         <h1 title={tutor.topic}>{tutor.topic || 'Whiteboard'}</h1>
         <label>
           Lessons
-          <select value={tutor.chosen} onChange={(event) => tutor.choose(event.target.value)}>
+          <select
+            value={tutor.chosen}
+            disabled={!tutor.connected}
+            onChange={(event) => {
+              setAsking(null)
+              tutor.teach(event.target.value)
+            }}
+          >
+            <option value="" disabled hidden>
+              Choose a lesson
+            </option>
             <LessonList name="Your lessons" lessons={tutor.lessons.filter(({ saved }) => saved)} />
             <LessonList name="Examples" lessons={tutor.lessons.filter(({ saved }) => !saved)} />
           </select>
         </label>
-        <button
-          disabled={!tutor.connected || !tutor.chosen}
-          onClick={() => {
-            setAsking(null)
-            tutor.teach()
-          }}
-        >
-          Start
-        </button>
-        <button
-          disabled={!lesson.canRestart}
-          onClick={() => {
-            setAsking(null)
-            lesson.restart()
-          }}
-        >
-          Restart
-        </button>
-        <button
-          className="interrupt"
-          disabled={state === 'idle' || state === 'ready'}
-          onClick={() => {
-            setAsking(null)
-            if (state === 'paused') lesson.resume()
-            else lesson.pause()
-          }}
-        >
-          {state === 'paused' ? 'Carry on' : 'Interrupt'}
-        </button>
-        <button
-          onClick={() => {
-            setAsking(null)
-            tutor.stop()
-          }}
-        >
-          Clear board
-        </button>
-        <button
-          disabled={!drawn}
-          onClick={async () => save(await boardPdf(engine.diagrams, tutor.topic), fileName(tutor.topic))}
-        >
-          Download PDF
-        </button>
+        <div className="controls">
+          <IconButton
+            icon={state === 'paused' ? 'play' : 'pause'}
+            name={state === 'paused' ? 'Carry on' : 'Pause'}
+            disabled={state === 'idle' || state === 'ready'}
+            onClick={() => {
+              setAsking(null)
+              if (state === 'paused') lesson.resume()
+              else lesson.pause()
+            }}
+          />
+          <IconButton
+            icon="restart"
+            name="Restart"
+            disabled={!lesson.canRestart}
+            onClick={() => {
+              setAsking(null)
+              lesson.restart()
+            }}
+          />
+          <IconButton
+            icon="clear"
+            name="Clear board"
+            onClick={() => {
+              setAsking(null)
+              tutor.stop()
+            }}
+          />
+          <IconButton
+            icon="download"
+            name="Download PDF"
+            disabled={!drawn}
+            onClick={async () => save(await boardPdf(engine.diagrams, tutor.topic), fileName(tutor.topic))}
+          />
+        </div>
       </header>
       <div className="stage">
         <BoardView engine={engine} frame={frame} label="Whiteboard" picked={asking?.target ?? null} onPick={pick}>
@@ -185,14 +187,7 @@ export default function App() {
           </div>
         )}
         {state === 'thinking' && tutor.heard && (
-          <p className="working" aria-hidden="true">
-            {tutor.asked ? 'Thinking about your question' : 'Preparing the next part'}
-            <span className="dots">
-              <i />
-              <i />
-              <i />
-            </span>
-          </p>
+          <Working>{tutor.asked ? 'Thinking about your question' : 'Getting your lesson ready'}</Working>
         )}
         {state === 'paused' && drawn && !asking && <p className="hint">{hint}</p>}
         {!engine.following && state !== 'idle' && !asking && (

@@ -82,8 +82,14 @@ async function serve(page: Page) {
     })
   })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled()
+  await expect(page.getByLabel('Lessons')).toBeEnabled()
   return { teach, send: (message: object) => sockets.at(-1)!.send(JSON.stringify(message)) }
+}
+
+/** Choose a lesson in the menu, as the learner would: with a click, which also allows sound. */
+async function pick(page: Page, lesson = 'First example') {
+  await page.getByRole('heading', { level: 1 }).click()
+  await page.getByLabel('Lessons').selectOption(lesson)
 }
 
 let errors: string[]
@@ -98,19 +104,19 @@ test.afterEach(() => expect(errors).toEqual([]))
 
 test('teaches a lesson to the end and leaves the diagram up', async ({ page }) => {
   await serve(page)
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await pick(page)
   await expect(page.locator('.caption')).toContainText('Every request')
-  await expect(page.getByText('Teaching')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Teaching' })).toBeVisible()
   await expect(page.locator('.caption')).toContainText('It talks', { timeout: 15_000 })
-  await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible({ timeout: 20_000 })
   expect((await ink(page)).length).toBeGreaterThan(1000)
 })
 
 test('an interruption holds the board still until the tutor carries on', async ({ page }) => {
   await serve(page)
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await pick(page)
   await expect.poll(() => ink(page)).not.toBe('')
-  await page.getByRole('button', { name: 'Interrupt' }).click()
+  await page.getByRole('button', { name: 'Pause' }).click()
   await page.waitForTimeout(300)
   const held = await ink(page)
   await page.waitForTimeout(1500)
@@ -123,12 +129,12 @@ test('an interruption holds the board still until the tutor carries on', async (
 
 test('Clear board empties the board and ends the lesson', async ({ page }) => {
   await serve(page)
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await pick(page)
   await expect.poll(() => ink(page)).not.toBe('')
   await page.getByRole('button', { name: 'Clear board' }).click()
   await page.waitForTimeout(500)
   expect(await ink(page)).toBe('')
-  await expect(page.getByText('Idle')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible()
 })
 
 test('scrolls to a new diagram, and leaves the student free to look back', async ({ page }) => {
@@ -172,7 +178,7 @@ test('downloads the board as a PDF', async ({ page }) => {
 
 test('the progress bar jumps forward and back', async ({ page }) => {
   await serve(page)
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await pick(page)
   const progress = page.getByRole('slider', { name: 'Progress' })
   const caption = page.locator('.caption')
   await expect(progress).toHaveAttribute('aria-valuetext', 'Part 1 of 2')
@@ -185,27 +191,27 @@ test('the progress bar jumps forward and back', async ({ page }) => {
   await expect(caption).toContainText('Every request')
 
   await progress.press('End')
-  await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible({ timeout: 20_000 })
   await progress.locator('.part').first().click()
   await expect(caption).toContainText('Every request')
 })
 
 test('answers a question about part of the drawing, below it on the same board', async ({ page }) => {
   const agent = await serve(page)
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await pick(page)
   await expect(page.locator('.caption')).toContainText('It talks')
   const client = page.getByRole('button', { name: 'Ask about Client' })
   const form = page.getByRole('form', { name: 'Ask about Client' })
 
   // Changing your mind carries on with the lesson
   await client.click()
-  await expect(page.getByText('Paused')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Paused' })).toBeVisible()
   await expect(form).toContainText('This lesson will stop here.')
   await page.keyboard.press('Escape')
   await expect(form).toBeHidden()
-  await expect(page.getByText('Teaching')).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Teaching' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Interrupt' }).click()
+  await page.getByRole('button', { name: 'Pause' }).click()
   await expect(page.locator('.hint')).toBeVisible()
   await client.click()
   await page.keyboard.type('Why?')
@@ -226,7 +232,7 @@ test('answers a question about part of the drawing, below it on the same board',
   await expect(page.getByRole('slider', { name: 'Progress' })).toHaveAttribute('aria-valuetext', 'Part 3 of 3')
   // The old drawing is still there
   await expect(client).toBeAttached()
-  await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Ask about Part' })).toBeVisible()
 })
 
@@ -242,7 +248,7 @@ test('a saved answer starts at the answer, with what it builds on above it', asy
   await expect(page.locator('.divider')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Ask about a', exact: true }).first()).toBeAttached()
   await expect(page.getByRole('button', { name: 'Ask about Part' })).toBeInViewport()
-  await expect(page.getByText('Idle')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('img', { name: 'Idle' })).toBeVisible({ timeout: 20_000 })
 
   await restart.click()
   await expect(caption).toContainText('Let us look inside it.')
@@ -282,19 +288,46 @@ test('says so when the server has stopped', async ({ page }) => {
   await page.routeWebSocket('**/ws', (socket) => socket.close())
   await page.goto('/')
   await expect(page.locator('.caption')).toContainText('The board has lost its connection.')
-  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled()
+  await expect(page.getByLabel('Lessons')).toBeDisabled()
 })
 
-test('Restart replays the lesson on the board, whatever the menu says', async ({ page }) => {
+test('Restart replays the lesson on the board', async ({ page }) => {
   const agent = await serve(page)
   const restart = page.getByRole('button', { name: 'Restart' })
   await expect(restart).toBeDisabled()
   agent.teach(STEPS)
   await page.getByRole('button', { name: 'Start the lesson' }).click()
-  await page.getByLabel('Lessons').selectOption('Second example')
   await expect(page.locator('.caption')).toContainText('It talks')
   await restart.click()
   await expect(page.locator('.caption')).toContainText('Every request')
   await page.getByRole('button', { name: 'Clear board' }).click()
   await expect(restart).toBeDisabled()
+})
+
+test('choosing a lesson starts it, and the menu shows what is on the board', async ({ page }) => {
+  const agent = await serve(page)
+  const title = page.getByRole('heading', { level: 1 })
+  const chosen = page.getByLabel('Lessons').locator('option:checked')
+  await expect(chosen).toHaveText('Choose a lesson')
+  await pick(page, 'First example')
+  await expect(title).toHaveText('First example')
+  await expect(page.locator('.caption')).toContainText('Every request')
+
+  // In the middle of another lesson
+  await pick(page, 'Second example')
+  await expect(title).toHaveText('Second example')
+  await expect(page.locator('.caption')).toContainText('Every request')
+  await expect(chosen).toHaveText('Second example')
+
+  // A lesson from the agent is not in the menu until it is saved
+  agent.teach(STEPS, 'Something new')
+  await expect(chosen).toHaveText('Choose a lesson')
+  await pick(page, 'Second example')
+  await expect(title).toHaveText('Second example')
+
+  await page.getByRole('button', { name: 'Clear board' }).click()
+  await expect(title).toHaveText('Whiteboard')
+  await expect(chosen).toHaveText('Choose a lesson')
+  await pick(page, 'Second example')
+  await expect(page.locator('.caption')).toContainText('Every request')
 })

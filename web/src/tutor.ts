@@ -29,7 +29,7 @@ const RETRY = 1000
 
 export class Tutor {
   lessons: MenuItem[] = []
-  /** The lesson picked in the menu. */
+  /** The lesson on the board, if it is in the menu. */
   chosen = ''
   connected = false
   /** Something the learner should know. */
@@ -75,15 +75,12 @@ export class Tutor {
     socket?.close()
   }
 
-  choose(lesson: string): void {
+  /** Teach a lesson from the menu. */
+  teach(lesson: string): void {
     this.chosen = lesson
-  }
-
-  /** Teach the lesson picked in the menu. */
-  teach(): void {
     this.reset()
     this.lesson.start()
-    this.send({ type: 'teach', lesson: this.chosen })
+    this.send({ type: 'teach', lesson })
   }
 
   /** Stop the lesson, and have the agent add an answer to the board below it. */
@@ -95,6 +92,7 @@ export class Tutor {
   }
 
   stop(): void {
+    this.chosen = this.topic = ''
     this.reset()
     this.lesson.stop()
     this.send({ type: 'stop' })
@@ -108,7 +106,13 @@ export class Tutor {
 
   private list(lessons: MenuItem[]): void {
     this.lessons = lessons
-    if (!lessons.some(({ id }) => id === this.chosen)) this.chosen = lessons[0]?.id ?? ''
+    if (!lessons.some(({ id }) => id === this.chosen)) this.chosen = ''
+  }
+
+  /** Have the menu show the lesson about `question`, if it is there. */
+  private find(question: string): void {
+    const about = this.lessons.filter((lesson) => lesson.question === question)
+    if (!about.some(({ id }) => id === this.chosen)) this.chosen = about[0]?.id ?? ''
   }
 
   private send(message: object): void {
@@ -145,6 +149,7 @@ export class Tutor {
           this.lesson.start(message.start)
           this.topic = message.question
         }
+        this.find(message.question)
         if (this.asked) this.notice = ''
         this.asked = false
         this.run = message.run
