@@ -22,7 +22,7 @@ export interface Slot {
 const FASTEST = 0.75
 
 /** Seconds the pen takes to reach the place it draws next. */
-export const APPROACH = 0.45
+export const APPROACH = 0.3
 
 export interface Word {
   word: string

@@ -192,7 +192,7 @@ describe('engine', () => {
       last = engine.pen
     }
     expect(engine.busy).toBe(false)
-    expect(furthest).toBeLessThan(60)
+    expect(furthest).toBeLessThan(90)
     const { x, y, width, height } = engine.camera
     expect(engine.pen[0]).toBeGreaterThan(x + width - 100)
     expect(engine.pen[0]).toBeLessThan(x + width)
