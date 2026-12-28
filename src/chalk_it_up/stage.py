@@ -14,7 +14,13 @@ import numpy as np
 from fastapi import WebSocket
 from pydantic import BaseModel, Field, StringConstraints
 
-from chalk_it_up.board_script import InvalidStep, Step, StepParser, cue_is_spoken
+from chalk_it_up.board_script import (
+    LONGEST_WITH_LATEX,
+    InvalidStep,
+    Step,
+    StepParser,
+    cue_is_spoken,
+)
 from chalk_it_up.library import Library
 
 if TYPE_CHECKING:
@@ -47,8 +53,8 @@ class FollowUp(BaseModel):
     """A question about something on the board."""
 
     # What the learner pointed at, and the title of the diagram it is in
-    about: Annotated[str, Field(min_length=1, max_length=200)]
-    diagram: Annotated[str, Field(max_length=200)] = ""
+    about: Annotated[str, Field(min_length=1, max_length=LONGEST_WITH_LATEX)]
+    diagram: Annotated[str, Field(max_length=LONGEST_WITH_LATEX)] = ""
     question: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_QUESTION)] = ""
     # Everything taught so far
     steps: Annotated[list[Step], Field(min_length=1, max_length=300)]

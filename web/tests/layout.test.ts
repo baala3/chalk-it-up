@@ -116,6 +116,21 @@ test('points go beside a box, or under it once arrows leave that side', async ()
   expect(under.get(one)!.rect.y).toBeGreaterThan(box.y + box.height)
 })
 
+test('nothing overlaps in a lesson with formulas', () =>
+  check([
+    { say: '.', draw: [
+      { op: 'diagram', title: 'Roots of $ax^2 + bx + c$' },
+      { op: 'box', id: 'a', label: '$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$', kind: 'db' },
+      { op: 'note', text: 'Two roots if $b^2 > 4ac$', near: 'a' },
+      { op: 'note', text: '$\\sum_{i=1}^{n} \\frac{x_i}{n}$', near: 'a' },
+    ] },
+    { say: '.', draw: [
+      { op: 'box', id: 'b', label: 'Matrix $\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}$', kind: 'queue' },
+      { op: 'arrow', from: 'a', to: 'b', label: '$\\int_0^1 f(x)\\,dx$' },
+      { op: 'group', id: 'g', label: 'In $\\mathbb{R}^2$', members: ['b'] },
+    ] },
+  ]))
+
 test.each(LESSONS)('nothing overlaps at any step of %s', (_, steps) => check(steps))
 
 test.each(Array.from({ length: 40 }, (_, i) => i + 1))('nothing overlaps in made-up lesson %i', (seed) =>

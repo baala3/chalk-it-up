@@ -14,6 +14,7 @@ Ask it about any technical idea, or about your own code:
 ```
 
 Click any part of the drawing to ask about it, and the answer is drawn below.
+It can write mathematics too: fractions, sums, matrices and Greek letters are drawn by hand from LaTeX.
 You can jump around the lesson, replay it, and download the board as a PDF.
 
 Your agent writes the lesson, so there is no API key to set up.

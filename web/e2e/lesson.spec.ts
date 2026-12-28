@@ -377,6 +377,17 @@ test('says so when the server has stopped', async ({ page }) => {
   await expect(page.getByLabel('Lessons')).toBeDisabled()
 })
 
+test('a formula is drawn, and can be asked about', async ({ page }) => {
+  const agent = await serve(page)
+  const label = '$\\frac{a}{b}$'
+  agent.teach([{ say: 'Divide a by b.', draw: [{ op: 'box', id: 'ratio', label }] }])
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
+  await page.getByRole('button', { name: `Ask about ${label}` }).click()
+  const form = page.getByRole('form', { name: `Ask about ${label}` })
+  await expect(form.locator('mfrac')).toBeVisible()
+  await expect(form).not.toContainText('$')
+})
+
 test('Restart replays the lesson on the board', async ({ page }) => {
   const agent = await serve(page)
   const restart = page.getByRole('button', { name: 'Restart' })

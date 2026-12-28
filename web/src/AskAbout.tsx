@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 
 import type { Target } from './board/engine'
+import { Formulas } from './Formulas'
 
 interface Props {
   target: Target
@@ -35,7 +36,9 @@ export function AskAbout({ target, stops, canAsk, maxLength, style, onAsk, onCan
       }}
       onKeyDown={(event) => event.key === 'Escape' && onCancel()}
     >
-      <strong>{target.name}</strong>
+      <strong>
+        <Formulas>{target.name}</Formulas>
+      </strong>
       <input
         aria-label="What do you want to know?"
         placeholder="What do you want to know?"

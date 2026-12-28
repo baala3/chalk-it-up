@@ -53,6 +53,23 @@ Ids are lowercase, and a box must be drawn before anything refers to it.
 A new diagram starts with no ids: draw again whatever it needs.
 It may use the same ids.
 
+### Formulas
+
+Write mathematics as LaTeX between dollar signs, in any label, title or note.
+The pen draws it by hand, with real fractions, roots, sums, matrices and Greek letters:
+
+```
+{"op":"box","id":"mean","label":"$\\mu = \\frac{1}{n} \\sum_{i=1}^{n} x_i$"}
+{"op":"note","text":"Slope is $2x$","near":"mean"}
+```
+
+- JSON needs every backslash twice: `\\frac`, not `\frac`.
+- A formula counts as one word, but keep it short: split a long one over several boxes.
+- There is no space just inside the dollar signs.
+  Prices such as $5 are left alone.
+- `say` and `question` never have LaTeX in them.
+  Say the formula in words, such as "x squared", and cue the box on those words.
+
 ## Teaching
 
 - A lesson has 6 to 12 steps.

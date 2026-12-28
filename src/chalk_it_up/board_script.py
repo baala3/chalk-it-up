@@ -10,10 +10,33 @@ import re
 from collections.abc import Iterable
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 ElementId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]*$", max_length=40)]
-Label = Annotated[str, Field(min_length=1, max_length=60)]
+
+# LaTeX in a label: $...$, $$...$$, \(...\) or \[...\].
+# The page has the same rule (web/src/markup.ts).
+_FORMULA = re.compile(
+    r"\\\$|\$\$[^$]+\$\$|\\\(.+?\\\)|\\\[.+?\\\]|\$(?!\s)(?:\\.|[^$\\])+(?<!\s)\$(?!\d)"
+)
+LONGEST_WITH_LATEX = 300
+
+
+def _written(longest: int) -> AfterValidator:
+    """Limits what is written on the board. LaTeX is long for what it draws, so it counts as 1."""
+
+    def check(text: str) -> str:
+        # JSON reads the \f of \frac and the \t of \times as control characters
+        if re.search(r"[\x00-\x1f]", text) and re.search(r"[$\\]", text):
+            raise ValueError("write each backslash of LaTeX twice in JSON, such as \\\\frac")
+        if len(_FORMULA.sub("x", text)) > longest:
+            raise ValueError(f"should have at most {longest} characters besides LaTeX")
+        return text
+
+    return AfterValidator(check)
+
+
+Label = Annotated[str, Field(min_length=1, max_length=LONGEST_WITH_LATEX), _written(60)]
 
 
 class _Action(BaseModel):
@@ -47,7 +70,7 @@ class Arrow(_Action):
 
 class Note(_Action):
     op: Literal["note"]
-    text: Annotated[str, Field(min_length=1, max_length=120)]
+    text: Annotated[str, Field(min_length=1, max_length=LONGEST_WITH_LATEX), _written(120)]
     near: ElementId
 
 
