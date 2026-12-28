@@ -43,6 +43,41 @@ def test_rejects_bad_steps(line, reason):
         StepParser(on_board=["client"]).parse(line)
 
 
+
+def box(label):
+    return {"op": "box", "id": "mean", "label": label}
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        r"$\mu = \frac{1}{n} \sum_{i=1}^{n} x_i + \frac{1}{n} \sum_{i=1}^{n} y_i$",
+        r"Roots \(x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}\) of a quadratic equation",
+        "Costs $5 or $10",
+        "API\nserver",
+    ],
+)
+def test_latex_does_not_count_towards_the_length(label):
+    assert StepParser().parse(step(box(label))).draw[0].label == label
+
+
+@pytest.mark.parametrize(
+    ("label", "reason"),
+    [
+        ("a" * 61, "at most 60"),
+        ("$x$" + "a" * 60, "at most 60"),
+        # Dollar signs that hold no formula
+        ("$5 " + "a" * 60 + " $10", "at most 60"),
+        # One backslash in the JSON, so \f and \t are read as control characters
+        ("$\frac{1}{2}$", "backslash"),
+        ("$a \times b$", "backslash"),
+    ],
+)
+def test_rejects_labels_that_cannot_be_written(label, reason):
+    with pytest.raises(InvalidStep, match=reason):
+        StepParser().parse(step(box(label)))
+
+
 def test_rejected_step_adds_no_ids():
     parser = StepParser()
     with pytest.raises(InvalidStep):

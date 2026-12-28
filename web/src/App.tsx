@@ -4,6 +4,7 @@ import { AskAbout } from './AskAbout'
 import { BoardView, PenAloft } from './board/BoardView'
 import { Engine, type Target } from './board/engine'
 import { boardPdf } from './board/pdf'
+import { Formulas } from './Formulas'
 import { Icon, IconButton, Status } from './Icon'
 import { Lesson } from './lesson'
 import { ProgressBar } from './ProgressBar'
@@ -112,7 +113,7 @@ export default function App() {
     <main>
       <header>
         <Status state={state} />
-        <h1 title={tutor.topic}>{tutor.topic || 'Chalk it up'}</h1>
+        <h1 title={tutor.topic}><Formulas>{tutor.topic || 'Chalk it up'}</Formulas></h1>
         <label title="Lessons">
           <Icon name="book" />
           <select

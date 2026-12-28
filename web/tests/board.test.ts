@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 
 import { Engine } from '../src/board/engine'
-import { write, writable } from '../src/board/handwriting'
+import { writable } from '../src/board/font'
+import { write } from '../src/board/handwriting'
 import { BoardModel } from '../src/board/model'
 import { APPROACH, cueTime, schedule } from '../src/board/schedule'
 import type { Action } from '../src/board/script'
@@ -26,8 +27,18 @@ describe('handwriting', () => {
     expect(write('supercalifragilistic', { size: 28, maxWidth: 100, seed: 1 }).width).toBeLessThanOrEqual(100)
   })
   test('replaces characters the font does not have', () => {
-    expect(writable('A\u2192B \u2264 5 ms')).toBe('A->B <= 5 ms')
+    expect(writable('it\u2019s \u0101')).toBe("it's a")
     expect(writable('\u{1f600}')).toBe('?')
+  })
+})
+
+describe('symbols', () => {
+  test('are drawn as themselves', () => {
+    const text = 'αβγδεζηθικλμνξπρστυφχψω ΓΔΘΛΞΠΣΦΨΩ ±×÷≤≥≠≈≡∞∂∇∫∑∏√∈∉⊂⊆∪∩∅∀∃∧∨¬→⇒↔⊕⊗ℝℕℤ 2ⁿ xᵢ'
+    expect(writable(text)).toBe(text)
+  })
+  test('that are struck through do not lose the line', () => {
+    expect(writable('\u2284 \u2288 \u21cf')).toBe('\u2284 \u2288 \u21cf')
   })
 })
 
