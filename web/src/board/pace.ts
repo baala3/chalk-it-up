@@ -1,14 +1,14 @@
-/** How fast the pen moves: slow enough to follow comfortably. */
+/** How fast the pen moves: slow enough to follow, but quick enough not to try anyone's patience. */
 
 import { cutPath, type Point } from './geometry'
 import type { Stroke } from './ink'
 import type { Part } from './shapes'
 
 /** Board units a second. A letter takes about 40 units of ink. */
-const WRITING = 180
-const DRAWING = 360
+const WRITING = 270
+const DRAWING = 540
 /** The pen off the board, between two strokes. */
-const LIFTED = 1100
+const LIFTED = 1650
 
 interface Leg {
   stroke: Stroke

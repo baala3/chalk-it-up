@@ -113,8 +113,8 @@ describe.each(LESSONS)('%s', (name, steps) => {
       )
     }
     expect(lesson.state).toBe('idle')
-    // The line speed of 360 with the most hurry is 480, plus a little for rounding
-    expect(quickest).toBeLessThan(550)
+    // The line speed of 540 with the most hurry is 720, plus a little for rounding
+    expect(quickest).toBeLessThan(825)
     // Claude Haiku's lessons give no cues, so they have no names to check
     const cued = steps.some(({ draw }) => draw.some((action) => action.op === 'box' && action.cue))
     expect(late.length > 0).toBe(cued)
